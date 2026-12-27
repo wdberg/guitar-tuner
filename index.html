@@ -2138,13 +2138,13 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-27.1724";
+const APP_VERSION="2026-12-28.0900";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
   const now=Date.now(); if(!force && now-updLast<15000) return; updLast=now;
   try{ const r=await fetch("version.json?t="+now,{cache:"no-store"}); if(!r.ok) return; const d=await r.json();
-    if(d && d.v && d.v!==APP_VERSION) autoUpdate(d.note||""); }catch(e){}
+    if(d && d.v && d.v!==APP_VERSION){ updTarget=d.v; autoUpdate(d.note||""); } }catch(e){}
 }
 function appBusy(){
   const a=document.activeElement, typing=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=="checkbox" && a.type!=="range";
@@ -2152,10 +2152,16 @@ function appBusy(){
   return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId;
 }
 let updWait=null;
+// Reload by itself at most once for each new version. If the phone still serves the old copy after that
+// (a stale cache or a patchy connection), show the banner instead, so the app can never get stuck reloading.
+function triedAuto(v){ try{ const t=JSON.parse(sessionStorage.getItem("fw-upd-try")||"null"); return !!(t && t.v===v && Date.now()-t.at<10*60000); }catch(e){ return true; } }
+function markAuto(v){ try{ sessionStorage.setItem("fw-upd-try", JSON.stringify({v, at:Date.now()})); }catch(e){} }
+let updTarget="";
 function autoUpdate(note){
-  if(!appBusy()){ try{ sessionStorage.setItem("fw-updated", note||"1"); }catch(e){} applyUpdate(); return; }
+  if(triedAuto(updTarget)){ showUpdate(note); return; }
+  if(!appBusy()){ markAuto(updTarget); try{ sessionStorage.setItem("fw-updated", JSON.stringify({v:updTarget, note:note||""})); }catch(e){} applyUpdate(); return; }
   showUpdate(note);                       // busy: show the banner, and update by itself once things are quiet
-  clearInterval(updWait); updWait=setInterval(()=>{ if(!appBusy()){ clearInterval(updWait); try{ sessionStorage.setItem("fw-updated", note||"1"); }catch(e){} applyUpdate(); } }, 4000);
+  clearInterval(updWait); updWait=setInterval(()=>{ if(!appBusy()){ clearInterval(updWait); markAuto(updTarget); try{ sessionStorage.setItem("fw-updated", JSON.stringify({v:updTarget, note:note||""})); }catch(e){} applyUpdate(); } }, 4000);
 }
 function showUpdate(note){
   updShown=true;
@@ -2166,6 +2172,7 @@ function showUpdate(note){
 async function applyUpdate(){
   const b=document.querySelector("[data-updnow]"); if(b){ b.textContent="Updating…"; b.disabled=true; }
   try{ const reg=await navigator.serviceWorker?.getRegistration(); if(reg) await reg.update(); }catch(e){}
+  try{ await fetch(location.pathname, {cache:"reload"}); }catch(e){}   // refresh the browser's saved copy of the page
   location.reload();
 }
 document.addEventListener("click", ev=>{
@@ -2508,7 +2515,9 @@ function renderSkills(){
 route();
 setTimeout(maybeTour,400);
 setTimeout(()=>checkUpdate(true),1500);
-try{ const u=sessionStorage.getItem("fw-updated"); if(u){ sessionStorage.removeItem("fw-updated"); setTimeout(()=>toast(u==="1"?"✓ Fretwise updated":"✓ Fretwise updated: "+u,4500),600); } }catch(e){}
+try{ const raw=sessionStorage.getItem("fw-updated"); if(raw){ sessionStorage.removeItem("fw-updated");
+  let u; try{ u=JSON.parse(raw); }catch(e){ u={v:APP_VERSION, note:raw==="1"?"":raw}; }   // older versions stored just the note
+  if(u && u.v===APP_VERSION) setTimeout(()=>toast(u.note?"✓ Fretwise updated: "+u.note:"✓ Fretwise updated",4500),600); } }catch(e){}
 const loadNote=$("#loadNote");
 $("#sync").textContent="Loading your songs…";
 const slowT=setTimeout(()=>{ loadNote.hidden=false; loadNote.innerHTML=`<h3>Still loading your song library…</h3><p class="note" style="margin:0">It's about 1 MB. On a slow connection this can take a minute. Everything else works in the meantime.</p>`; },6000);
