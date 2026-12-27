@@ -228,6 +228,32 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
 .badge .bico{font-size:20px;color:var(--accent);line-height:1}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:520px}
 #paStage{scroll-margin-top:140px}
+.tour{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;background:var(--bg);border-radius:16px;z-index:21;padding:22px 20px 18px;box-shadow:0 20px 60px #0006;text-align:center}
+.tour h2{font:700 22px/1.2 var(--f-display);margin:12px 0 6px;text-wrap:balance}
+.tour p{margin:0 0 14px;color:var(--ink)}
+.tour .close{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:20px;cursor:pointer}
+.tourfig{min-height:130px;display:grid;place-items:center}
+.tourfig .gfig{max-width:320px}
+.tourdots{display:flex;gap:6px;justify-content:center;margin:0 0 14px}
+.tourdots span{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.tourdots span.on{background:var(--accent);width:20px;border-radius:4px}
+.tour .row{flex-wrap:nowrap}
+.gicon{width:96px;height:96px;border-radius:24px;background:var(--wood);display:grid;place-items:center;margin:0 auto}
+.gicon .frets{width:80px;height:80px}
+.gicon.gdone{color:var(--surface);background:var(--good);font:700 48px var(--f-display)}
+.gtune{display:grid;gap:4px;justify-items:center;width:100%}
+.gtune b{font:700 40px var(--f-display)}
+.gtune .mtbar{width:100%;max-width:280px}
+.gfig{width:100%;height:auto;display:block}
+.gfigwrap{display:grid;gap:10px;max-width:420px;margin:10px 0}
+.gnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.gnav a{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;text-decoration:none;color:var(--ink)}
+.gsteps{padding-left:20px}
+.gsteps li{margin-bottom:8px}
+.gsteps b{display:block}
+.gsteps span{color:var(--muted)}
+.lesson{scroll-margin-top:140px}
+
 .gdwrap{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto}
 .gdhead{justify-content:space-between;margin-bottom:4px}
 .gdhead b{font:700 18px var(--f-display)}
@@ -347,6 +373,7 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
       <a href="#chords" data-v="chords">Chords</a>
       <a href="#fretboard" data-v="fretboard">Fretboard</a>
       <a href="#tuner" data-v="tuner">Tuner</a>
+      <a href="#guide" data-v="guide">Guide</a>
     </nav>
   </div>
 </header>
@@ -420,6 +447,7 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
   </section>
   <section id="v-chords" hidden></section>
   <section id="v-fretboard" hidden></section>
+  <section id="v-guide" hidden></section>
   <section id="v-tuner" hidden><div id="metro"></div><div id="tunerBody"></div></section>
 </main>
 
@@ -891,8 +919,8 @@ function renderAll(){
 let view="today";
 function route(){
   const h = location.hash.replace("#","");
-  view = ["today","library","learning","play","skills","lessons","log","chords","fretboard","tuner"].includes(h) ? h : "today";
-  ["today","library","learning","play","skills","lessons","log","chords","fretboard","tuner"].forEach(v=>$("#v-"+v).hidden = v!==view);
+  view = ["today","library","learning","play","skills","lessons","log","chords","fretboard","tuner","guide"].includes(h) ? h : "today";
+  ["today","library","learning","play","skills","lessons","log","chords","fretboard","tuner","guide"].forEach(v=>$("#v-"+v).hidden = v!==view);
   document.querySelectorAll("#tabs a").forEach(a=>{ if(a.dataset.v===view) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   if(view==="lessons") renderLessons();
   if(view==="tuner") renderTuner();
@@ -900,6 +928,7 @@ function route(){
   if(view==="chords") renderChords();
   if(view==="today") renderToday();
   if(view==="skills") renderSkills();
+  if(view==="guide") renderGuide();
   if(view==="play"){ renderPlay(); if(PA.pending){ const [pi,pb]=PA.pending; PA.pending=null; paStart(pi,pb); } }
   if(typeof mtPill==="function") mtPill();
 }
@@ -1958,6 +1987,126 @@ function guideUpdate(now){
   guideDraw(cur,nxt,lit);
 }
 
+
+/* ---------- new-user guide: welcome tour + Guide tab ---------- */
+const GUIDE_KEY="fw-guide-seen";
+function miniHighway(){
+  return `<svg viewBox="0 0 320 120" class="gfig" role="img" aria-label="Chord boxes scroll from right to left towards the orange line">
+    <rect width="320" height="120" rx="10" fill="var(--sunk)"/>
+    <rect x="70" y="18" width="110" height="84" rx="9" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="82" y="70" font-size="26" font-weight="700" fill="var(--ink)">G</text>
+    <rect x="186" y="18" width="110" height="84" rx="9" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/><text x="198" y="70" font-size="26" font-weight="700" fill="var(--ink)">C</text>
+    <line x1="64" y1="8" x2="64" y2="112" stroke="var(--accent)" stroke-width="4"/>
+    <path d="M300 112 l-24 0" stroke="var(--muted)" stroke-width="2" marker-end="url(#ga)"/><defs><marker id="ga" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M8 0 L0 4 L8 8z" fill="var(--muted)"/></marker></defs>
+    <text x="10" y="26" font-size="11" fill="var(--accent)" font-weight="700">PLAY</text><text x="10" y="40" font-size="11" fill="var(--accent)" font-weight="700">HERE</text></svg>`;
+}
+function miniTab(){
+  const Y=s=>14+(5-s)*16;
+  return `<svg viewBox="0 0 320 112" class="gfig" role="img" aria-label="Tab: six lines are the six strings, the number is the fret">
+    ${[0,1,2,3,4,5].map(s=>`<line x1="34" y1="${Y(s)}" x2="310" y2="${Y(s)}" stroke="var(--muted)"/><text x="10" y="${Y(s)+4}" font-size="11" font-weight="700" fill="var(--muted)">${["E","A","D","G","B","e"][s]}</text>`).join("")}
+    <circle cx="120" cy="${Y(0)}" r="11" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/><text x="120" y="${Y(0)+4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">3</text>
+    <circle cx="200" cy="${Y(1)}" r="11" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/><text x="200" y="${Y(1)+4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">0</text>
+    <text x="140" y="${Y(0)-4}" font-size="11" fill="var(--accent)" font-weight="700">← low E string, 3rd fret</text>
+    <text x="220" y="${Y(1)-4}" font-size="11" fill="var(--accent)" font-weight="700">← A string, open</text></svg>`;
+}
+function miniNeck(){
+  return `<svg viewBox="0 0 320 120" class="gfig" role="img" aria-label="Neck guide: highlighted strings and dots show what to play">
+    <rect x="40" y="10" width="270" height="92" rx="4" fill="var(--pearl)"/><rect x="38" y="8" width="5" height="96" fill="var(--ink)"/>
+    ${[1,2,3,4].map(f=>`<line x1="${40+f*66}" y1="10" x2="${40+f*66}" y2="102" stroke="var(--muted)" stroke-width="1.5"/>`).join("")}
+    ${[0,1,2,3,4,5].map(s=>`<line x1="20" y1="${16+(5-s)*16}" x2="310" y2="${16+(5-s)*16}" stroke="${[0,1,5].includes(s)?"var(--accent)":"var(--muted)"}" stroke-width="${[0,1,5].includes(s)?3:1.5}" opacity="${[0,1,5].includes(s)?1:.7}"/>`).join("")}
+    <circle cx="205" cy="96" r="10" fill="var(--accent)"/><circle cx="139" cy="80" r="10" fill="var(--accent)"/><circle cx="205" cy="16" r="10" fill="var(--accent)"/>
+    <circle cx="25" cy="32" r="6" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="25" cy="48" r="6" fill="none" stroke="var(--accent)" stroke-width="2"/><circle cx="25" cy="64" r="6" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    <circle cx="106" cy="32" r="9" fill="none" stroke="var(--muted)" stroke-dasharray="3 3"/></svg>`;
+}
+const TOUR=[
+ {t:"Welcome to Fretwise",b:"Your guitar coach in your pocket: songs from your playlists, step-by-step lessons, play-alongs that listen to you, a tuner and a metronome. Here's a 1-minute tour.",fig:()=>`<div class="gicon">${(document.querySelector(".frets")||{}).outerHTML||""}</div>`},
+ {t:"1. Tune up first",b:"Open the Tuner tab and tap Start listening, then Allow the microphone. Pluck one string at a time and turn the peg until it says In tune.",fig:()=>`<div class="gtune"><b>A2</b><div class="mtbar"><span class="mtzone"></span><i class="ok" style="left:52%"></i></div><span class="note">✓ String 5 is in tune</span></div>`},
+ {t:"2. Start each day on Today",b:"Today shows your next lesson, your current song and a 20-minute practice plan. Tick things off and your streak, badges and calendar fill up.",fig:()=>`<div class="ring" style="--p:65;margin:0 auto"><span>65%</span></div>`},
+ {t:"3. Play along and get scored",b:"Chords and notes scroll towards the orange line. Play them as they reach it. The mic listens and marks each one Perfect, Good or Miss.",fig:miniHighway},
+ {t:"4. Follow the lit-up neck",b:"Under the highway, the strings to play light up. Pale means get ready, bright means play now, green means the app heard you. Dotted circles show what's next.",fig:miniNeck},
+ {t:"5. Learn songs in 3 levels",b:"Open a song in the Library and work through Level 1 (easy chords), Level 2 (strumming) and Level 3 (the full song). Each level has its own play-along.",fig:()=>`<div class="seg lvlseg" style="max-width:320px;margin:0 auto"><button type="button" aria-pressed="true">1 · Simplified</button><button type="button">2 · Strumming</button><button type="button">3 · Full song</button></div>`},
+ {t:"You're ready",b:"The Guide tab has everything here plus how to read tabs, chord diagrams and strum patterns. Add Fretwise to your Home Screen from Safari's Share button so it opens like an app.",fig:()=>`<div class="gicon gdone">✓</div>`}
+];
+let tourI=0;
+function openTour(){ tourI=0; drawTour(); }
+function drawTour(){
+  const st=TOUR[tourI], last=tourI===TOUR.length-1;
+  $("#layer").innerHTML=`<div class="scrim" data-tourclose></div>
+  <div class="tour" role="dialog" aria-modal="true" aria-label="Welcome tour">
+    <button class="close" data-tourclose aria-label="Close the tour">×</button>
+    <div class="tourfig">${st.fig()}</div>
+    <h2>${esc(st.t)}</h2><p>${esc(st.b)}</p>
+    <div class="tourdots">${TOUR.map((_,i)=>`<span class="${i===tourI?"on":""}"></span>`).join("")}</div>
+    <div class="row" style="justify-content:space-between">
+      <button class="btn ghost" type="button" data-tourskip>${last?"Open the Guide":"Skip tour"}</button>
+      <div class="row">${tourI?`<button class="btn" type="button" data-tourback>Back</button>`:""}<button class="btn primary" type="button" data-tournext>${last?"Let's play":"Next"}</button></div>
+    </div></div>`;
+  document.querySelector("[data-tournext]").focus();
+}
+function closeTour(goGuide){ try{ localStorage.setItem(GUIDE_KEY,"1"); }catch(e){} $("#layer").innerHTML=""; if(goGuide) location.hash="guide"; }
+document.addEventListener("click", ev=>{
+  if(ev.target.closest("[data-tournext]")){ if(tourI<TOUR.length-1){ tourI++; drawTour(); } else closeTour(false); return; }
+  if(ev.target.closest("[data-tourback]")){ tourI=Math.max(0,tourI-1); drawTour(); return; }
+  if(ev.target.closest("[data-tourskip]")){ closeTour(tourI===TOUR.length-1); return; }
+  if(ev.target.closest("[data-tourclose]")){ closeTour(false); return; }
+  if(ev.target.closest("[data-tour]")){ openTour(); return; }
+});
+document.addEventListener("keydown", ev=>{ if(!document.querySelector(".tour")) return;
+  if(ev.key==="ArrowRight") document.querySelector("[data-tournext]")?.click();
+  if(ev.key==="ArrowLeft") document.querySelector("[data-tourback]")?.click();
+  if(ev.key==="Escape") closeTour(false); });
+function maybeTour(){ let seen=false; try{ seen=!!localStorage.getItem(GUIDE_KEY); }catch(e){ seen=true; } if(!seen && !$("#layer").innerHTML) openTour(); }
+
+const GUIDE=[
+ {id:"start",t:"Getting started",steps:[
+   ["Add it to your Home Screen","On iPhone or iPad, open Fretwise in Safari, tap Share, then Add to Home Screen. It then opens full screen like an app, and works offline after the first visit."],
+   ["Allow the microphone","The tuner and play-along listen to your guitar. Tap Allow when asked. Nothing is recorded or sent anywhere."],
+   ["Set your roster","Today → Practice calendar → set your swing pattern and a swing start date. Daily goals then switch between swing days and home days."],
+   ["Back up now and then","Progress is saved on each device. Today → Back up or move your progress lets you copy it to your other devices."]],go:["#today","Open Today"]},
+ {id:"tune",t:"Tune your guitar",fig:()=>`<div class="gtune"><b>E2</b><div class="mtbar"><span class="mtzone"></span><i style="left:36%"></i></div><span class="note">String 6: flat, turn anticlockwise to raise</span></div>`,steps:[
+   ["Listening tuner","Tuner → Start listening. Pluck one string and let it ring. The needle shows flat (left) or sharp (right); the green zone is in tune."],
+   ["Which way to turn","The tip under the strings says clockwise or anticlockwise for your headstock (3 + 3 or 6 in-line). If the pitch goes the wrong way, turn the other way."],
+   ["Other tunings","Choose Drop D, open G, DADGAD and more from the Tuning menu."]],go:["#tuner","Open the Tuner"]},
+ {id:"play",t:"Play-along",fig:()=>miniHighway()+miniNeck(),steps:[
+   ["Pick an exercise","Start with Open strings, then G ↔ C. Songs with chord sheets have their own play-alongs too."],
+   ["Count-in","Every run starts with a 4-beat count-in shown on screen. Get your fingers ready."],
+   ["Play on the line","Strum or pick as each box or number reaches the orange line. You'll see Perfect, Good or Miss."],
+   ["Read the neck","The lit strings are the ones to play; dots show where your fingers go; × means don't play that string."],
+   ["Stars and speed","Aim for 3 stars (90%), then tap Faster. Each run adds its time to your practice log."]],go:["#play","Open Play-along"]},
+ {id:"read",t:"Reading tabs, chords and strums",fig:()=>`${miniTab()}<div class="row" style="justify-content:center;gap:24px;margin-top:8px"><figure style="margin:0;text-align:center">${chordSVG("G")}<figcaption class="note">G chord diagram</figcaption></figure><div>${strumGrid("D - D U - U D U")}<p class="note" style="margin:4px 0 0;text-align:center">D - D U - U D U</p></div></div>`,steps:[
+   ["Tab","Six lines are the six strings, with the thin high e at the top. A number is the fret to press; 0 means play the string open."],
+   ["Chord diagrams","Strings run top to bottom, low E on the left. Dots are where fingers go, ○ is an open string, × means don't play it."],
+   ["Strum patterns","D is a downstrum, U is an upstrum, and - is a gap where your hand keeps moving but misses the strings. Count it as 1 & 2 & 3 & 4 &."]],go:["#chords","Open the Chord library"]},
+ {id:"songs",t:"Learning a song",steps:[
+   ["Find it","Library → search or filter by playlist. Songs marked Chord sheet are ready to learn. Tap ★ to add one to your learning list."],
+   ["Level 1 · Simplified","Easier chord shapes and one strum per bar. Get the changes in time."],
+   ["Level 2 · Strumming","The real chords with the song's strumming pattern."],
+   ["Level 3 · Full song","Song tempo, intro and riffs, then play along with the recording on Spotify."],
+   ["Tick it off","Tick I can play Level 1, 2 and 3. The song moves along your learning list, and Today points you to the next level."]],go:["#library","Open the Library"]},
+ {id:"grow",t:"Lessons, skills and badges",steps:[
+   ["Lessons","Nine song-skill lessons, a fretboard path (notes, CAGED, scales) and free books and courses, all in order."],
+   ["Skills","Meters fill up from lessons you've ticked off and play-along stars. Chords you play cleanly appear here too."],
+   ["Badges and streaks","Practise a little most days. Streaks, hours and three-star runs unlock badges on Today."]],go:["#skills","Open Skills"]},
+ {id:"help",t:"If something isn't working",steps:[
+   ["It doesn't hear me","Allow the microphone (Settings → Apps → Safari → Microphone). Put the phone near the soundhole, play in a quiet room, and close Fretwise fully before trying again."],
+   ["No sound from tones or the click","Turn the volume up. Headphones help a lot with low notes."],
+   ["Songs won't load","Check you're online, then tap Try again. Work Wi-Fi sometimes blocks the site, so try mobile data."],
+   ["My progress is missing","The Home Screen app and Safari keep separate progress on iPhone. Use Back up → Restore to copy it across."]]}
+];
+function renderGuide(){
+  const el=$("#v-guide"); if(!el) return;
+  el.innerHTML=`<h2 class="page">Guide</h2>
+    <p class="lead">Everything you need to get going with Fretwise, with pictures. Start with Getting started, then dip in when you need it.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn primary" type="button" data-tour>▶ Replay the welcome tour</button></div>
+    <nav class="gnav" aria-label="Guide sections">${GUIDE.map(g=>`<a href="#guide" data-gjump="${g.id}">${esc(g.t)}</a>`).join("")}</nav>
+    <div class="lessons">${GUIDE.map(g=>`<article class="lesson" id="g-${g.id}">
+      <header><h3>${esc(g.t)}</h3></header>
+      ${g.fig?`<div class="gfigwrap">${g.fig()}</div>`:""}
+      <ol class="gsteps">${g.steps.map(([h,b])=>`<li><b>${esc(h)}</b><span>${esc(b)}</span></li>`).join("")}</ol>
+      ${g.go?`<a class="btn sm" href="${g.go[0]}">${esc(g.go[1])} →</a>`:""}
+    </article>`).join("")}</div>`;
+}
+document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]"); if(j){ ev.preventDefault(); document.getElementById("g-"+j.dataset.gjump)?.scrollIntoView({behavior:"smooth",block:"start"}); } });
+
 function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||"#888"; }
 function drawHighway(beat){
   const cv=document.getElementById("paCanvas"); if(!cv) return;
@@ -2239,7 +2388,7 @@ function renderToday(){
       <div><p class="note" style="margin:0">${new Date().toLocaleDateString("en-AU",{weekday:"long",day:"numeric",month:"long"})}${kind?` · ${kind==="swing"?"on swing":"home week"}`:""}</p>
         <h2 class="page" style="margin:4px 0 6px">${mins>=goal?"Goal done for today. Nice work.":mins?`${goal-mins} minutes to go today`:"Ready for today's practice?"}</h2>
         <div class="goalbar" aria-label="${mins} of ${goal} minutes"><i style="width:${pct}%"></i></div>
-        <p class="note" style="margin:6px 0 0">${mins} of ${goal} min today · ${sk}-day streak · ${got.length} of ${bd.length} badges</p></div>
+        <p class="note" style="margin:6px 0 0">${mins} of ${goal} min today · ${sk}-day streak · ${got.length} of ${bd.length} badges${logEntries().length?"":` · <a href="#guide">New here? Start with the Guide</a>`}</p></div>
       <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
     </section>
     <div class="tgrid">
@@ -2289,6 +2438,7 @@ function renderSkills(){
 
 /* boot */
 route();
+setTimeout(maybeTour,400);
 const loadNote=$("#loadNote");
 $("#sync").textContent="Loading your songs…";
 const slowT=setTimeout(()=>{ loadNote.hidden=false; loadNote.innerHTML=`<h3>Still loading your song library…</h3><p class="note" style="margin:0">It's about 1 MB. On a slow connection this can take a minute. Everything else works in the meantime.</p>`; },6000);
