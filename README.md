@@ -1,25 +1,21 @@
-# Guitar Mic Tuner
+# Intentional Living Guitar Library
 
-A free guitar tuner that runs in your web browser and listens through your microphone.
+A guitar learning app that runs in the browser on iPhone, iPad and computers, with no install needed. It listens through your microphone for the tuner and play-along scoring.
 
-**Open it:** https://wdberg.github.io/guitar-tuner/ (once GitHub Pages is switched on)
+**Open it:** https://wdberg.github.io/guitar-tuner/
+(On iPhone or iPad: Safari → Share → Add to Home Screen to open it like an app.)
 
-## Features
+## What's inside
 
-- Detects the string you're playing and shows how many cents sharp or flat it is
-- Tap a string to lock onto it (useful when a string is far out of tune)
-- 15 tunings: standard, half step down, full step down, Drop D, double drop D, Drop C, DADGAD, open G, D, E, A, C and D minor, and the Skinny Love tuning
-- 3 + 3 and 6 in-line headstock diagrams that show which peg to turn and which way
-- Reference pitch of A = 440, 432 or 442 Hz
+- **Today:** your next steps on a 4-stage learning path, your current song, a daily practice session, badges and a practice calendar that fits a FIFO-style roster
+- **Play-along:** notes and chords scroll towards a line; the app listens and scores each one Perfect, Good or Miss, with stars and personal bests. Includes warm-ups, scales, chord changes and play-alongs built from your song chord sheets
+- **Songs:** a library of 10,000+ songs with Spotify, chord, tab and lyric links, and chord sheets for 200+ of them. Each sheet has 3 levels: simplified chords, strumming, full song
+- **Skills:** technique, chord and strumming-pattern meters that fill up as you practise
+- **Lessons, Chords, Fretboard:** song lessons, a free study path, a chord library with 459 voicings, CAGED, scales and a note quiz
+- **Tuner and metronome:** listening tuner with 15 tunings, by-ear reference tones, ear training, and a metronome with a speed trainer
+
+The single-page listening tuner is still at [/tuner/](https://wdberg.github.io/guitar-tuner/tuner/).
 
 ## Privacy
 
-Sound from your microphone is analysed inside your browser only. Nothing is recorded or sent anywhere.
-
-## Using it on iPhone or iPad
-
-1. Open the link in Safari.
-2. Tap **Start listening**, then **Allow** when Safari asks for the microphone.
-3. Optional: tap Share → **Add to Home Screen** to open it like an app.
-
-The whole tuner is the single file `index.html`, with no build step.
+Microphone sound is analysed in your browser only. Nothing is recorded or uploaded. Progress is saved on each device; use Today → Back up or move your progress to copy it between devices.
