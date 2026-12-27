@@ -1710,7 +1710,8 @@ const IN_CLAUDE = !!(window.claude && window.claude.use);
 const MIC={stream:null,src:null,an:null,anF:null,buf:null,fbuf:null,on:false,err:""};
 async function micStart(){
   if(MIC.on) return true;
-  const ctx=ac(); if(!ctx){ MIC.err="This browser can't process audio."; return false; }
+  MIC_WANT=true; setAudioMode("play-and-record");
+  const ctx=ac(); if(!ctx){ MIC_WANT=false; MIC.err="This browser can't process audio."; return false; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     MIC.err = IN_CLAUDE ? "The microphone isn't available inside Claude. Open your guitar app from its GitHub link instead." : "This browser can't use the microphone. Try Safari or Chrome.";
     return false; }
@@ -1872,19 +1873,39 @@ const PA={ex:null,bpm:60,running:false,t0:0,raf:null,ev:[],lastDet:0,listen:true
 function paData(){ return docs.pa || {best:{},chords:{},hist:[]}; }
 function starsFor(acc){ return acc>=90?3:acc>=70?2:acc>=45?1:0; }
 function starStr(n){ return "★".repeat(n)+"☆".repeat(3-n); }
+async function wakeAudio(ctx){
+  if(ctx.state==="running") return true;
+  try{ await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,700))]); }catch(e){}
+  return ctx.state==="running";
+}
 async function paStart(id,bpm){
   const ex=paExercise(id); if(!ex){ toast("That exercise isn't available."); return; }
-  const ctx=ac(); if(!ctx) return;
+  let ctx=ac(); if(!ctx) return;
   stopLoop&&stopLoop(); stopHold&&stopHold(); if(MT.on) mtStop();
   if(mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; }
   PA.ex=ex; PA.bpm=bpm||ex.bpm;
   PA.listen=PA.listenPref!==false ? await micStart() : false;
+  let ok=await wakeAudio(ctx);
+  if(!ok && (ctx.state==="interrupted"||ctx.state==="closed")){   // iOS: rebuild the audio engine after switching to record mode
+    const hadMic=MIC.on; micStop(); try{ ctx.close(); }catch(e){} actx=null; ctx=ac();
+    if(hadMic) PA.listen=await micStart();
+    ok=await wakeAudio(ctx);
+  }
   PA.ev=ex.ev.map(e=>({...e,res:null,ok:0,tot:0,hitAt:null}));
-  const spb=60/PA.bpm, lastBeat=Math.max(...PA.ev.map(e=>e.b+e.d));
-  PA.t0=ctx.currentTime+0.25; PA.running=true; PA.last=""; PA.lastCls="";
-  PA.startPerf=performance.now()+250;
+  if(!ok){
+    $("#paStage").innerHTML=`<div class="sec" style="margin-top:0;text-align:center"><h3 style="justify-content:center">${esc(ex.n)}</h3>
+      <p style="margin:0 0 12px">Your iPhone paused the sound while switching on the microphone. Tap to start.</p>
+      <button class="btn primary" type="button" id="paTap" style="font-size:18px;padding:14px 28px">▶ Tap to start</button></div>`;
+    document.getElementById("paTap").onclick=async()=>{ const c=ac(); try{ await c.resume(); }catch(e){} paBegin(); };
+    document.getElementById("paStage").scrollIntoView({behavior:"smooth",block:"start"});
+    return;
+  }
+  paBegin();
+}
+function paBegin(){
+  PA.running=true; PA.last=""; PA.lastCls=""; PA.clickNext=0;
+  PA.startPerf=performance.now()+300;   // timeline runs on the device clock, which never pauses
   document.dispatchEvent(new CustomEvent("pa:start",{detail:{t0Perf:PA.startPerf,bpm:PA.bpm,ev:PA.ev.map(e=>({...e}))}}));
-  if(PA.click) for(let b=0;b<=lastBeat;b++) mtClick(b<4?(b===0?"accent":"beat"):(b%4===0?"accent":"beat"), PA.t0+b*spb);
   renderPlayStage();
   PA.raf=requestAnimationFrame(paLoop);
 }
@@ -1924,8 +1945,10 @@ function paJudge(now){ // now = seconds since t0
 }
 function paLoop(){
   if(!PA.running) return;
-  const now=actx.currentTime-PA.t0, spb=60/PA.bpm;
-  const t=performance.now();
+  const t=performance.now(), now=(t-PA.startPerf)/1000, spb=60/PA.bpm;
+  if(actx && actx.state!=="running" && actx.state!=="closed"){ try{ actx.resume(); }catch(e){} }
+  if(PA.click && actx && actx.state==="running"){ const lastB=Math.max(...PA.ev.map(e=>e.b+e.d));
+    while(PA.clickNext<=lastB && PA.clickNext*spb-now<0.12){ const b=PA.clickNext++, dt=b*spb-now; if(dt>-0.05) mtClick(b<4?(b===0?"accent":"beat"):(b%4===0?"accent":"beat"), actx.currentTime+Math.max(0,dt)); } }
   if(PA.listen && t-PA.lastDet>45){ PA.lastDet=t; paJudge(now); }
   if(!PA.listen){ PA.ev.forEach(e=>{ if(!e.res && now>e.b*spb+0.4) e.res="skip"; }); }
   drawHighway(now/spb);
@@ -2115,7 +2138,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-27.1708";
+const APP_VERSION="2026-12-27.1719";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
