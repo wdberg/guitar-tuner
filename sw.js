@@ -10,7 +10,8 @@ self.addEventListener("fetch", e => {
   if (new URL(req.url).pathname.endsWith("version.json")) return; // always ask the network, never the cache
   const isPage = req.mode === "navigate" || req.url.endsWith(".html") || req.url.endsWith("/");
   if (isPage) {
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r; })
+    // Always ask GitHub for the newest page, never the browser's saved copy, so an update can't leave an old page in place.
+    e.respondWith(fetch(req.url, {cache: "no-cache", credentials: "same-origin"}).then(r => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return r; })
       .catch(() => caches.match(req).then(r => r || caches.match("index.html"))));
   } else {
     e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => {
