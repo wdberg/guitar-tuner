@@ -328,6 +328,7 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
 </header>
 
 <main class="wrap">
+  <div id="loadNote" class="sec" style="margin-top:0" hidden></div>
   <section id="v-today" hidden></section>
   <section id="v-play" hidden></section>
   <section id="v-skills" hidden></section>
@@ -2188,7 +2189,12 @@ function renderSkills(){
 }
 
 /* boot */
-fetch("songs.json").then(r=>r.json()).then(data=>{
+route();
+const loadNote=$("#loadNote");
+$("#sync").textContent="Loading your songs…";
+const slowT=setTimeout(()=>{ loadNote.hidden=false; loadNote.innerHTML=`<h3>Still loading your song library…</h3><p class="note" style="margin:0">It's about 1 MB. On a slow connection this can take a minute. Everything else works in the meantime.</p>`; },6000);
+fetch("songs.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }).then(data=>{
+  clearTimeout(slowT); loadNote.hidden=true; $("#sync").textContent="Saved on this device";
   PLAYLISTS = data.playlists;
   SONGS = data.songs.map(r=>({id:String(r[0]),t:String(r[1]),a:String(r[2]),al:String(r[3]),y:r[4],d:r[5],pop:r[6],pl:r[7],pri:r[8],sp:r[9],
     cs: r[10]?{k:r[10][0],c:r[10][1],ch:r[10][2],s:r[10][3],d:r[10][4],tip:r[10][5]}:null}));
@@ -2202,7 +2208,10 @@ fetch("songs.json").then(r=>r.json()).then(data=>{
   try{ const saved=JSON.parse(localStorage.getItem("ilgl-filters")||"null"); if(saved) Object.assign(F,saved,{page:0}); }catch(e){}
   syncFilters(); route(); renderAll();
   connect();
-}).catch(()=>{ $("#rows").innerHTML = `<tr><td colspan="8" class="empty">The song list didn't load. Refresh the page to try again.</td></tr>`; });
+}).catch(()=>{ clearTimeout(slowT); $("#sync").textContent="Songs didn't load";
+  loadNote.hidden=false; loadNote.innerHTML=`<h3>Your song library didn't load</h3><p class="note" style="margin:0 0 8px">Check you're online, then try again. Today, lessons, chords, fretboard, tuner and metronome still work.</p><button class="btn primary" type="button" onclick="location.reload()">Try again</button>`;
+  $("#rows").innerHTML = `<tr><td colspan="8" class="empty">The song list didn't load. Tap Try again at the top.</td></tr>`; });
+if(!IN_CLAUDE && "serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
 </script>
 </body></html>
