@@ -911,7 +911,7 @@ function openAdd(){
 }
 
 /* ---------- misc ---------- */
-let tt; function toast(m){ clearTimeout(tt); let el=$(".toast"); if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);} el.textContent=m; tt=setTimeout(()=>el.remove(),2200); }
+let tt; function toast(m,ms){ clearTimeout(tt); let el=$(".toast"); if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);} el.textContent=m; tt=setTimeout(()=>el.remove(),ms||2200); }
 function renderAll(){
   renderLinks();
   if(!SONGS.length) return;
@@ -2138,18 +2138,29 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-27.1719";
+const APP_VERSION="2026-12-27.1724";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
   const now=Date.now(); if(!force && now-updLast<15000) return; updLast=now;
   try{ const r=await fetch("version.json?t="+now,{cache:"no-store"}); if(!r.ok) return; const d=await r.json();
-    if(d && d.v && d.v!==APP_VERSION) showUpdate(d.note||""); }catch(e){}
+    if(d && d.v && d.v!==APP_VERSION) autoUpdate(d.note||""); }catch(e){}
+}
+function appBusy(){
+  const a=document.activeElement, typing=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=="checkbox" && a.type!=="range";
+  const results = view==="play" && !!document.querySelector("#paStage .bigacc");
+  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId;
+}
+let updWait=null;
+function autoUpdate(note){
+  if(!appBusy()){ try{ sessionStorage.setItem("fw-updated", note||"1"); }catch(e){} applyUpdate(); return; }
+  showUpdate(note);                       // busy: show the banner, and update by itself once things are quiet
+  clearInterval(updWait); updWait=setInterval(()=>{ if(!appBusy()){ clearInterval(updWait); try{ sessionStorage.setItem("fw-updated", note||"1"); }catch(e){} applyUpdate(); } }, 4000);
 }
 function showUpdate(note){
   updShown=true;
   const el=document.createElement("div"); el.className="updbar"; el.setAttribute("role","status");
-  el.innerHTML=`<div><b>A new version of Fretwise is ready</b>${note?`<span>${esc(note)}</span>`:""}</div><div class="row"><button class="btn ghost" type="button" data-updlater>Later</button><button class="btn primary" type="button" data-updnow>Update now</button></div>`;
+  el.innerHTML=`<div><b>A new version of Fretwise is ready</b><span>${note?esc(note)+" · ":""}It'll update by itself when you finish.</span></div><div class="row"><button class="btn ghost" type="button" data-updlater>Later</button><button class="btn primary" type="button" data-updnow>Update now</button></div>`;
   document.body.appendChild(el);
 }
 async function applyUpdate(){
@@ -2159,7 +2170,7 @@ async function applyUpdate(){
 }
 document.addEventListener("click", ev=>{
   if(ev.target.closest("[data-updnow]")){ if(PA.running) paStop(false); applyUpdate(); return; }
-  if(ev.target.closest("[data-updlater]")){ document.querySelector(".updbar")?.remove(); updShown=false; updLast=Date.now()+30*60000; }
+  if(ev.target.closest("[data-updlater]")){ document.querySelector(".updbar")?.remove(); }
 });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkUpdate(false); });
 setInterval(()=>{ if(document.visibilityState==="visible") checkUpdate(false); }, 30*60000);
@@ -2496,7 +2507,8 @@ function renderSkills(){
 /* boot */
 route();
 setTimeout(maybeTour,400);
-setTimeout(()=>checkUpdate(true),3000);
+setTimeout(()=>checkUpdate(true),1500);
+try{ const u=sessionStorage.getItem("fw-updated"); if(u){ sessionStorage.removeItem("fw-updated"); setTimeout(()=>toast(u==="1"?"✓ Fretwise updated":"✓ Fretwise updated: "+u,4500),600); } }catch(e){}
 const loadNote=$("#loadNote");
 $("#sync").textContent="Loading your songs…";
 const slowT=setTimeout(()=>{ loadNote.hidden=false; loadNote.innerHTML=`<h3>Still loading your song library…</h3><p class="note" style="margin:0">It's about 1 MB. On a slow connection this can take a minute. Everything else works in the meantime.</p>`; },6000);
