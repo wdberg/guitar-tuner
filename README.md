@@ -12,6 +12,7 @@ An Intentional Living guitar library: a guitar learning app that runs in the bro
 - **Songs:** a library of 10,000+ songs with Spotify, chord, tab and lyric links, and chord sheets for 200+ of them. Each sheet has 3 levels: simplified chords, strumming, full song
 - **Skills:** technique, chord and strumming-pattern meters that fill up as you practise
 - **Lessons, Chords, Fretboard:** song lessons, a free study path, a chord library with 459 voicings, CAGED, scales and a note quiz
+- **Colours:** 8 ready-made themes or your own header, accent, background, card and text colours, plus light, dark or match phone (Today → Colours)
 - **Tuner and metronome:** listening tuner with 15 tunings, by-ear reference tones, ear training, and a metronome with a speed trainer
 
 The single-page listening tuner is still at [/tuner/](https://wdberg.github.io/guitar-tuner/tuner/).
