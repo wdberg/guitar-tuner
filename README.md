@@ -1,6 +1,6 @@
-# Intentional Living Guitar Library
+# Fretwise
 
-A guitar learning app that runs in the browser on iPhone, iPad and computers, with no install needed. It listens through your microphone for the tuner and play-along scoring.
+An Intentional Living guitar library: a guitar learning app that runs in the browser on iPhone, iPad and computers, with no install needed. It listens through your microphone for the tuner and play-along scoring.
 
 **Open it:** https://wdberg.github.io/guitar-tuner/
 (On iPhone or iPad: Safari → Share → Add to Home Screen to open it like an app.)
