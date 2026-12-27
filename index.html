@@ -936,7 +936,9 @@ const nName=(m,flat)=>(flat?FLAT:SHARP)[m%12];
 const nOct=m=>Math.floor(m/12)-1;
 const hz=m=>T.a4*Math.pow(2,(m-69)/12);
 let actx=null, loopTimer=null, holdNodes=[];
-function ac(){ try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}  // iPhone: play even when the silent switch is on
+var MIC_WANT=false;
+function setAudioMode(t){ try{ if(navigator.audioSession && navigator.audioSession.type!==t) navigator.audioSession.type=t; }catch(e){} }
+function ac(){ setAudioMode(MIC_WANT?"play-and-record":"playback");  // iPhone: play even on silent; allow recording while the mic is on
   if(!actx){ const C=window.AudioContext||window.webkitAudioContext; if(!C) return null; actx=new C(); } if(actx.state==="suspended") actx.resume(); return actx; }
 function stopHold(){ holdNodes.forEach(n=>{try{n.stop();}catch(e){}}); holdNodes=[]; }
 function pluck(f, when=0){
@@ -1653,8 +1655,19 @@ async function micStart(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     MIC.err = IN_CLAUDE ? "The microphone isn't available inside Claude. Open your guitar app from its GitHub link instead." : "This browser can't use the microphone. Try Safari or Chrome.";
     return false; }
-  try{ MIC.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
-  catch(e){ MIC.err = (e && e.name==="NotAllowedError") ? "Microphone access is blocked. On iPhone or iPad: Settings → Safari → Microphone → Allow, then reload this page." : "The microphone couldn't start. Close other apps using it and try again."; return false; }
+  MIC_WANT=true; setAudioMode("play-and-record");
+  const ask=c=>navigator.mediaDevices.getUserMedia(c);
+  try{
+    try{ MIC.stream = await ask({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}); }
+    catch(e1){ if(e1 && (e1.name==="NotAllowedError"||e1.name==="SecurityError")) throw e1; MIC.stream = await ask({audio:true}); }
+  }catch(e){
+    MIC_WANT=false; setAudioMode("playback");
+    const n=e&&e.name;
+    MIC.err = (n==="NotAllowedError"||n==="SecurityError") ? "Microphone access is blocked. On iPhone or iPad: Settings → Apps → Safari → Microphone → Allow, then close and reopen Fretwise."
+      : n==="NotFoundError" ? "No microphone was found on this device."
+      : n==="NotReadableError" ? "Another app is using the microphone right now: a phone or FaceTime call, Siri, a voice memo, or Fretwise open in a Safari tab as well as on your Home Screen. Close it and try again."
+      : `The microphone couldn't start (${esc(n||"unknown error")}). Close Fretwise fully and reopen it, then try again.`;
+    return false; }
   if(ctx.state==="suspended") try{ await ctx.resume(); }catch(e){}
   MIC.src=ctx.createMediaStreamSource(MIC.stream);
   const hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=60;
@@ -1663,7 +1676,7 @@ async function micStart(){
   MIC.src.connect(hp); hp.connect(MIC.an); hp.connect(MIC.anF);
   MIC.on=true; MIC.err=""; return true;
 }
-function micStop(){ if(MIC.stream) MIC.stream.getTracks().forEach(t=>t.stop()); try{ MIC.src && MIC.src.disconnect(); }catch(e){} MIC.stream=null; MIC.on=false; }
+function micStop(){ if(MIC.stream) MIC.stream.getTracks().forEach(t=>t.stop()); try{ MIC.src && MIC.src.disconnect(); }catch(e){} MIC.stream=null; MIC.on=false; MIC_WANT=false; setAudioMode("playback"); }
 function micLevel(){ if(!MIC.on) return 0; MIC.an.getFloatTimeDomainData(MIC.buf); let r=0; for(let i=0;i<MIC.buf.length;i++) r+=MIC.buf[i]*MIC.buf[i]; return Math.sqrt(r/MIC.buf.length); }
 /* YIN pitch detection on the last time-domain buffer */
 function yinPitch(buf, sr){
