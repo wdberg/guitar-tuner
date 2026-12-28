@@ -363,6 +363,33 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
 .mtnote{font:700 54px/1 var(--f-display)}
 .mtbar{position:relative;height:18px;border-radius:9px;background:var(--sunk);margin:12px auto 4px;max-width:420px}
 .miclvl{display:flex;align-items:center;gap:8px;max-width:420px;margin:8px auto 0;font-size:12px;font-weight:600;color:var(--muted)}.miclvl>div{flex:1;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden}.miclvl i{display:block;height:100%;width:0;background:var(--muted);transition:width .08s}.miclvl i.on{background:var(--good)}.miclvl.sm{display:inline-flex;width:110px;margin:0 0 0 10px;vertical-align:middle}
+#lyx.on{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+.lyhd{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.lyttl{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.lyttl b{font:700 16px var(--f-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lyttl span{font-size:12px;color:var(--muted)}
+.lybody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
+.lywrap{max-width:760px;margin:0 auto}
+.lypal{padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.lychips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.lychip{flex:none;font:700 15px var(--f-mono);min-width:46px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.lychip.on{background:var(--accent);border-color:var(--accent);color:#fff}.lychip.erase{font-family:var(--f-body);font-size:13px}.lydiv{flex:none;width:1px;background:var(--line);margin:0 4px}
+.lysheet{font-size:19px;line-height:1.35}
+.lyprev{font-size:15px;max-height:260px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.lyline{display:flex;flex-wrap:wrap;align-items:flex-end;column-gap:.32em;margin:0 0 .25em}
+.lyw{display:inline-flex;align-items:flex-end}
+.lyseg{display:inline-flex;flex-direction:column}
+.lyseg b{color:var(--accent);font:700 .8em/1.25 var(--f-mono);min-height:1.25em;padding-right:.3em;white-space:nowrap}
+.lyline.nochords .lyseg b{display:none}
+.lyline.chordonly .lyseg>span{display:none}.lyline.chordonly .lyseg b{font-size:.9em;padding-right:.8em}
+.lysheet.edit .lyline.nochords .lyseg b{display:block;visibility:hidden}
+.lysheet.edit .lyw{font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:1px 2px;margin:0;cursor:pointer;text-align:left}
+.lysheet.edit .lyw:hover,.lysheet.edit .lyw:focus-visible{background:var(--accent-soft)}
+.lysheet.edit .lyw.has{background:var(--sunk)}
+.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:1.1em 0 .35em}
+.lygap{height:.7em}
+.lytab{font:12px/1.4 var(--f-mono);margin:.2em 0;overflow-x:auto;white-space:pre}
+.lyinfo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.lydiag{display:flex;gap:4px;overflow-x:auto;width:100%}.lydiag figure{margin:0;text-align:center;flex:none}.lydiag svg{width:52px;height:64px}.lydiag figcaption{font:700 12px var(--f-mono)}
+.lyft{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--line);background:var(--surface)}
 .mtzone{position:absolute;left:45%;width:10%;top:0;bottom:0;background:var(--good-soft);border-radius:4px}
 .mtbar i{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:var(--accent);border-radius:2px;transition:left .08s}
 .mtbar i.ok{background:var(--good)}
@@ -455,7 +482,7 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
       <label class="f">Chord sheet<select id="fCs"><option value="">Any</option><option value="y">Has chords</option><option value="n">Needs chords</option></select></label>
       <label class="f">Capo<select id="fCapo"><option value="">Any</option><option value="0">No capo</option><option value="1">Capo used</option></select></label>
       <label class="f">Decade<select id="fDec"><option value="">Any</option></select></label>
-      <label class="f">Show<select id="fFav"><option value="">All songs</option><option value="fav">Favourites ★</option><option value="custom">Songs I added</option><option value="aus">Australian artists</option></select></label>
+      <label class="f">Show<select id="fFav"><option value="">All songs</option><option value="fav">Favourites ★</option><option value="custom">Songs I added</option><option value="aus">Australian artists</option><option value="ly">My lyric sheets</option></select></label>
     </div>
     <div class="resultbar"><span id="count"></span><span>Sort by clicking a column heading</span></div>
     <div class="tablebox">
@@ -804,6 +831,7 @@ function filtered(){
     if(F.fav==="fav" && !e.fav) return false;
     if(F.fav==="custom" && !s.custom) return false;
     if(F.fav==="aus" && !s.au) return false;
+    if(F.fav==="ly" && !(docs["ly_"+s.id] && docs["ly_"+s.id].text)) return false;
     if(F.genre && e.genre!==F.genre) return false;
     return true;
   });
@@ -1005,6 +1033,7 @@ function openSong(id){
       <a href="${link("lyrics",s)}" target="_blank" rel="noopener">Lyrics</a>
       <a href="${link("lesson",s)}" target="_blank" rel="noopener">Video lesson</a>
     </div>
+    ${lySongPanel(s,e)}
 
     ${e.sheet?levelPanel(s,e):""}
     <div class="sec"><h3>${e.sheet?"Full chord sheet":"Chord sheet"} ${e.sheet?"":'<span class="note">not filled in yet</span>'}</h3>
@@ -1071,6 +1100,201 @@ function openSong(id){
     $("#delYes").onclick = () => { save(s.id,null); closeSheet(); toast("Song removed"); };
   };
 }
+/* ---------- lyric + chord sheets (the person's own pasted words, kept on their devices only) ---------- */
+const LY_CHORD=/^(?:N\.?C\.?|[A-G](?:#|b)?(?:maj|min|m|M|dim|aug|sus|add)?\d*(?:(?:sus|add|maj|b|#)\d+)*(?:\/[A-G](?:#|b)?)?)$/;
+const lyIsChord=t=>LY_CHORD.test(t);
+const LY_SEC=/^\s*(?:\[([^\]]+)\]|\{(?:c|comment|soc|sov|start_of_\w+)\s*:?\s*([^}]*)\}|((?:intro|verse|pre-?chorus|chorus|bridge|outro|guitar solo|solo|interlude|instrumental|refrain|hook|coda|tag|break|riff|ending)(?:\s*\d+)?(?:\s*\(?x\s?\d\)?)?)\s*:?)\s*$/i;
+function lyDoc(s){ return docs["ly_"+s.id] || null; }
+function lySection(line){
+  const m=line.match(LY_SEC); if(!m) return null;
+  const v=(m[1]||m[2]||m[3]||"").trim();
+  if(m[1] && lyIsChord(v)) return null;
+  return v || null;
+}
+function lyIsTab(line){ return /^\s*[eBGDAEbgda]\s?[|:][-0-9|hpbrx\/\\~^().sv*= ]{4,}$/.test(line); }
+/* chords-over-words (Ultimate Guitar style) -> inline [C]hords */
+function lyChordLine(line){
+  const toks=line.replace(/\[\/?ch\]/g,"").trim().split(/\s+/).filter(Boolean);
+  if(!toks.length) return false;
+  let n=0; for(const t of toks){ const c=t.replace(/^\(|\)$/g,""); if(lyIsChord(c)) n++; else if(!/^(\||-+|x\d+|\(x\d+\)|\*|%|\/+|\.+)$/i.test(t)) return false; }
+  return n>0;
+}
+function lyImport(raw){
+  const lines=String(raw||"").replace(/\r/g,"").replace(/\t/g,"    ").replace(/\[\/?tab\]/g,"").split("\n");
+  if(lines.some(l=>/\[[A-G][^\]\s]{0,8}\][^\s\]]/.test(l) || /\[[A-G][^\]\s]{0,8}\]\s*\w/.test(l)) && !lines.some(lyChordLine)) return lines.join("\n").trim(); // already ChordPro
+  const out=[];
+  for(let i=0;i<lines.length;i++){
+    const L=lines[i].replace(/\[\/?ch\]/g,"");
+    if(lyChordLine(L) && !lySection(L)){
+      const pos=[]; const re=/\S+/g; let m; while((m=re.exec(L))){ const c=m[0].replace(/^\(|\)$/g,""); if(lyIsChord(c)) pos.push([m.index,c]); }
+      const nx=lines[i+1];
+      if(nx!=null && nx.trim() && !lyChordLine(nx) && !lySection(nx) && !lyIsTab(nx)){
+        let t=nx; const w=Math.max(...pos.map(p=>p[0]))+1; if(t.length<w) t=t.padEnd(w," ");
+        const snap=q=>{ // chords that land on a space or just inside a word go to the start of that word
+          if(q>=t.length) return q;
+          if(/\s/.test(t[q])){ let r=q; while(r<t.length && /\s/.test(t[r])) r++; return r<t.length && r-q<=3 ? r : q; }
+          let st=q; while(st>0 && !/\s/.test(t[st-1])) st--; if(q-st<=2) return st;
+          let nx=q; while(nx<t.length && !/\s/.test(t[nx])) nx++; while(nx<t.length && /\s/.test(t[nx])) nx++; return nx-q<=1 && nx<t.length ? nx : q; };
+        const placed=pos.map(([q,c])=>[snap(q),c]);
+        for(let k=placed.length-1;k>=0;k--){ const [q,c]=placed[k]; t=t.slice(0,q)+"["+c+"]"+t.slice(q); }
+        out.push(t.replace(/\s+$/,"")); i++;
+      } else out.push(pos.map(p=>"["+p[1]+"]").join(" "));
+    } else out.push(L.replace(/\s+$/,""));
+  }
+  return out.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+/* a line -> words, each with chords at character positions */
+function lyWords(line){
+  const parts=line.split(/(\[[^\]]+\])/), words=[]; let cur=null, pend=[];
+  const flush=()=>{ if(cur){ words.push(cur); cur=null; } };
+  parts.forEach(p=>{
+    if(!p) return;
+    const m=p.match(/^\[([^\]]+)\]$/);
+    if(m && lyIsChord(m[1].trim())){ const c=m[1].trim(); if(cur) cur.ch.push({pos:cur.t.length,c}); else pend.push(c); return; }
+    for(const ch of p){
+      if(/\s/.test(ch)){ flush(); if(pend.length){ words.push({t:"",ch:pend.map(c=>({pos:0,c}))}); pend=[]; } }
+      else { if(!cur){ cur={t:"",ch:pend.map(c=>({pos:0,c}))}; pend=[]; } cur.t+=ch; }
+    }
+  });
+  flush(); if(pend.length) words.push({t:"",ch:pend.map(c=>({pos:0,c}))});
+  return words;
+}
+function lyJoin(words){
+  return words.map(w=>{ let t=w.t; [...w.ch].sort((a,b)=>b.pos-a.pos).forEach(x=>{ t=t.slice(0,x.pos)+"["+x.c+"]"+t.slice(x.pos); }); return t; }).join(" ");
+}
+function lyParse(text){
+  return String(text||"").split("\n").map(l=>{
+    if(!l.trim()) return {k:"gap"};
+    const sec=lySection(l); if(sec) return {k:"sec",t:sec};
+    if(lyIsTab(l)) return {k:"tab",t:l};
+    return {k:"line",w:lyWords(l)};
+  });
+}
+function lyChordsUsed(text){ const out=[]; String(text||"").replace(/\[([^\]]+)\]/g,(a,c)=>{ c=c.trim(); if(lyIsChord(c)&&!out.includes(c)) out.push(c); }); return out; }
+function lyWordHTML(w, wi, li, edit){
+  const segs=[]; const cs=[...w.ch].sort((a,b)=>a.pos-b.pos);
+  let start=0, chord="";
+  cs.forEach(x=>{ if(x.pos>start || (x.pos===start && chord)){ segs.push([chord,w.t.slice(start,x.pos)]); start=x.pos; chord=x.c; } else chord=(chord?chord+" ":"")+x.c; });
+  segs.push([chord,w.t.slice(start)]);
+  const inner=segs.map(([c,t])=>`<span class="lyseg"><b>${c?esc(c):"&#8203;"}</b><span>${t?esc(t):(c?"&nbsp;&nbsp;":"")}</span></span>`).join("");
+  return edit ? `<button type="button" class="lyw ${w.ch.length?"has":""}" data-lyw="${li}|${wi}">${inner}</button>` : `<span class="lyw">${inner}</span>`;
+}
+function lyRender(text, edit, limit){
+  let rows=lyParse(text); if(limit) rows=rows.slice(0,limit);
+  return rows.map((r,li)=>{
+    if(r.k==="gap") return `<div class="lygap"></div>`;
+    if(r.k==="sec") return `<div class="lysec">${esc(r.t)}</div>`;
+    if(r.k==="tab") return `<pre class="lytab">${esc(r.t)}</pre>`;
+    const any=r.w.some(w=>w.ch.length);
+    const only=any && r.w.every(w=>!w.t);
+    return `<div class="lyline ${any?"":"nochords"} ${only?"chordonly":""}">${r.w.map((w,wi)=>lyWordHTML(w,wi,li,edit)).join("")}</div>`;
+  }).join("");
+}
+function lySongPanel(s,e){
+  const d=lyDoc(s);
+  if(d && d.text) return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
+    ${e.strum?`<p class="note" style="margin:0 0 6px">Strum: <span class="keycap">${esc(e.strum)}</span>${+e.capo?` · Capo ${esc(e.capo)}`:""}</p>`:""}
+    <div class="lysheet lyprev">${lyRender(d.text,false,10)}</div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" data-ly="play">▶ Play along with words</button><button class="btn" data-ly="place">Place chords</button><button class="btn ghost" data-ly="text">Edit text</button></div></div>`;
+  return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
+    <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved only on your devices.</p>
+    <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a></div></div>`;
+}
+/* ----- full-screen editor / player ----- */
+const LY={s:null,text:"",mode:"",sel:"",undo:[],scroll:null,speed:1,size:+(localStorage.getItem("fw-ly-size")||19),wake:null};
+function lyHost(){ let h=document.getElementById("lyx"); if(!h){ h=document.createElement("div"); h.id="lyx"; document.body.appendChild(h); } return h; }
+function lyClose(){ lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
+function lyPalette(){
+  const e=eff(LY.s), base=[...new Set([...chordsIn(e.ch), ...lyChordsUsed(LY.text)])];
+  if(LY.sel && LY.sel!=="__erase" && !base.includes(LY.sel)) base.push(LY.sel);
+  const extra=["G","C","D","Em","Am","A","E","F","Dm","Bm"].filter(c=>!base.includes(c)).slice(0,Math.max(0,10-base.length));
+  return {base, extra};
+}
+function lyOpen(s, mode){
+  LY.s=s; LY.text=(lyDoc(s)||{}).text||""; LY.undo=[]; LY.mode=mode;
+  if(mode==="place" && !LY.sel){ const p=lyPalette(); LY.sel=p.base[0]||"G"; }
+  document.body.style.overflow="hidden"; lyDraw();
+}
+function lySave(silent){ save("ly_"+LY.s.id, LY.text.trim()?{text:LY.text}:null); if(!silent) toast("Sheet saved"); }
+function lyHead(title, right){ const s=LY.s; return `<header class="lyhd"><button class="btn ghost sm" data-ly="close" aria-label="Close">✕ Close</button><div class="lyttl"><b>${esc(clean(s.t))}</b><span>${esc(firstArtist(s.a))}</span></div><div class="row" style="gap:6px">${right||""}</div></header>`; }
+function lyDraw(){
+  const h=lyHost(), s=LY.s, e=eff(s); h.className="lyx on";
+  if(LY.mode==="text" || LY.mode==="new"){
+    h.innerHTML=`${lyHead("", `<button class="btn primary sm" data-ly="totap">Next: place chords →</button>`)}
+    <div class="lybody"><div class="lywrap">
+      <p class="note" style="margin:0 0 8px">${LY.mode==="new"?"<b>Step 1.</b> Paste the lyrics here. ":""}Lyrics on their own are fine: you'll tap words to add chords next. If you paste chords and words together (chords on the line above the words, like on Ultimate Guitar), they'll line up automatically. Lines like <span class="keycap">[Chorus]</span> become section headings.</p>
+      <textarea id="lyTxt" rows="18" style="width:100%;font-size:15px;line-height:1.5" placeholder="[Verse 1]&#10;Paste the words here…">${esc(LY.text)}</textarea>
+      <div class="row" style="margin-top:8px"><a class="btn sm" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn sm" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a>${LY.text?`<button class="btn sm ghost" data-ly="wipe">Delete this sheet</button>`:""}</div>
+    </div></div>`;
+    const ta=document.getElementById("lyTxt"); if(!LY.text) setTimeout(()=>ta.focus(),60);
+    return;
+  }
+  if(LY.mode==="place"){
+    const p=lyPalette(), btn=c=>`<button type="button" class="lychip ${LY.sel===c?"on":""}" data-lysel="${esc(c)}">${esc(c)}</button>`;
+    h.innerHTML=`${lyHead("", `<button class="btn sm" data-ly="undo" ${LY.undo.length?"":"disabled"}>↶ Undo</button><button class="btn primary sm" data-ly="done">Done</button>`)}
+    <div class="lypal"><div class="lychips">${p.base.map(btn).join("")}${p.extra.length?'<span class="lydiv"></span>'+p.extra.map(btn).join(""):""}
+      <button type="button" class="lychip" data-ly="other">+ Other</button><button type="button" class="lychip erase ${LY.sel==="__erase"?"on":""}" data-lysel="__erase">⌫ Remove</button></div>
+      <p class="note" style="margin:6px 0 0">${LY.sel==="__erase"?"Tap a chord on the words to remove it.":`Tap the word where you change to <b>${esc(LY.sel)}</b>. Tap a word again to clear it.`}</p></div>
+    <div class="lybody"><div class="lywrap"><div class="lysheet edit" style="font-size:${LY.size}px">${lyRender(LY.text,true)}</div>
+      <p class="note" style="margin-top:16px">Tip: for a chord in the middle of a word, or a chord-only line, use <b>Edit text</b> and type it in brackets, like <span class="keycap">[G]</span>.</p>
+      <div class="row"><button class="btn sm" data-ly="text">Edit text</button></div></div></div>`;
+    return;
+  }
+  if(LY.mode==="play"){
+    const used=lyChordsUsed(LY.text).filter(c=>SHAPES[c]||libFirst(c));
+    h.innerHTML=`${lyHead("", `<button class="btn sm" data-ly="smaller" aria-label="Smaller text">A−</button><button class="btn sm" data-ly="bigger" aria-label="Bigger text">A+</button>`)}
+    <div class="lyinfo">${e.strum?`<div><span class="note">Strum</span> <span class="keycap" style="font-size:15px">${esc(e.strum)}</span></div>`:""}${+e.capo?`<div><span class="note">Capo</span> <b>${esc(e.capo)}</b></div>`:""}${e.k?`<div><span class="note">Key</span> <b>${esc(e.k)}</b></div>`:""}
+      ${used.length?`<div class="lydiag">${used.map(c=>`<figure>${chordSVG(c)}<figcaption>${esc(c)}</figcaption></figure>`).join("")}</div>`:""}</div>
+    <div class="lybody" id="lyScroll"><div class="lywrap"><div class="lysheet play" style="font-size:${LY.size}px">${lyRender(LY.text,false)}</div><div style="height:60vh"></div></div></div>
+    <footer class="lyft"><button class="btn primary" data-ly="go" id="lyGo">▶ Auto-scroll</button><button class="btn sm" data-ly="slower">Slower</button><span class="keycap" id="lySpd">${Math.round(LY.speed*100)}%</span><button class="btn sm" data-ly="faster">Faster</button><button class="btn sm ghost" data-ly="top">Top</button></footer>`;
+    lyWake();
+  }
+}
+function lyDur(){ const d=String(LY.s.d||"").match(/^(\d+):(\d\d)$/); return d? (+d[1]*60 + +d[2]) : 210; }
+function lyStopScroll(){ if(LY.scroll){ cancelAnimationFrame(LY.scroll.raf); LY.scroll=null; } const g=document.getElementById("lyGo"); if(g) g.textContent="▶ Auto-scroll"; }
+function lyStartScroll(){
+  const el=document.getElementById("lyScroll"); if(!el) return;
+  const dist=Math.max(200, el.scrollHeight - el.clientHeight*1.6), pps=dist/Math.max(60,lyDur()-15);
+  const S=LY.scroll={pos:el.scrollTop,last:performance.now(),raf:0,pps};
+  const step=now=>{ if(LY.scroll!==S) return; const dt=Math.min(0.1,(now-S.last)/1000); S.last=now; S.pos+=S.pps*LY.speed*dt; el.scrollTop=S.pos;
+    if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){ lyStopScroll(); return; } S.raf=requestAnimationFrame(step); };
+  S.raf=requestAnimationFrame(step); const g=document.getElementById("lyGo"); if(g) g.textContent="❚❚ Pause";
+}
+async function lyWake(){ try{ if("wakeLock" in navigator && !LY.wake){ LY.wake=await navigator.wakeLock.request("screen"); LY.wake.addEventListener("release",()=>{ LY.wake=null; }); } }catch(e){} }
+function lyTap(li,wi){
+  const lines=LY.text.split("\n"), rows=lyParse(LY.text), r=rows[li]; if(!r || r.k!=="line") return;
+  const w=r.w[wi]; if(!w) return;
+  LY.undo.push(LY.text); if(LY.undo.length>50) LY.undo.shift();
+  if(LY.sel==="__erase") w.ch=[];
+  else if(w.ch.length===1 && w.ch[0].c===LY.sel && w.ch[0].pos===0) w.ch=[];
+  else w.ch=[{pos:0,c:LY.sel}, ...w.ch.filter(x=>x.pos>0)];
+  lines[li]=lyJoin(r.w); LY.text=lines.join("\n"); lySave(true);
+  const sc=document.querySelector("#lyx .lybody"), top=sc?sc.scrollTop:0; lyDraw(); const sc2=document.querySelector("#lyx .lybody"); if(sc2) sc2.scrollTop=top;
+}
+document.addEventListener("click", ev=>{
+  const w=ev.target.closest("[data-lyw]"); if(w){ const [li,wi]=w.dataset.lyw.split("|").map(Number); lyTap(li,wi); return; }
+  const sel=ev.target.closest("[data-lysel]"); if(sel){ LY.sel=sel.dataset.lysel; lyDraw(); return; }
+  const b=ev.target.closest("[data-ly]"); if(!b) return; const a=b.dataset.ly;
+  const s=openId?find(openId):LY.s;
+  if(a==="new"||a==="text"||a==="place"||a==="play"){
+    if(!LY.mode && s) return lyOpen(s, a);
+    if(LY.mode==="text"||LY.mode==="new"){ const ta=document.getElementById("lyTxt"); if(ta) LY.text=ta.value; }
+    LY.mode=a; lyStopScroll(); if(a==="place" && !LY.sel){ LY.sel=lyPalette().base[0]||"G"; } lyDraw(); return; }
+  if(a==="close"){ if(LY.mode==="text"||LY.mode==="new"){ const ta=document.getElementById("lyTxt"); if(ta && ta.value!==LY.text){ LY.text=ta.value; lySave(true); } } lyClose(); return; }
+  if(a==="totap"){ const ta=document.getElementById("lyTxt"); const before=ta.value; LY.text=lyImport(before); if(!LY.text.trim()){ toast("Paste some lyrics first"); return; }
+    lySave(true); const n=lyChordsUsed(LY.text).length; LY.mode="place"; if(!LY.sel||LY.sel==="__erase") LY.sel=lyPalette().base[0]||"G"; lyDraw(); if(n) toast(`Lined up ${n} chord${n>1?"s":""} from what you pasted`); return; }
+  if(a==="done"){ lySave(); LY.mode="play"; lyDraw(); return; }
+  if(a==="undo"){ if(LY.undo.length){ LY.text=LY.undo.pop(); lySave(true); lyDraw(); } return; }
+  if(a==="other"){ const c=(prompt("Chord name, e.g. Cadd9 or D/F#")||"").trim(); if(!c) return; if(!lyIsChord(c)){ toast("That doesn't look like a chord name"); return; } LY.sel=c; lyDraw(); return; }
+  if(a==="wipe"){ if(!confirm("Delete this lyric sheet? The song's other details stay.")) return; LY.text=""; lySave(true); toast("Sheet deleted"); lyClose(); return; }
+  if(a==="bigger"||a==="smaller"){ LY.size=Math.max(14,Math.min(34,LY.size+(a==="bigger"?2:-2))); try{localStorage.setItem("fw-ly-size",LY.size);}catch(e){} document.querySelectorAll("#lyx .lysheet").forEach(x=>x.style.fontSize=LY.size+"px"); return; }
+  if(a==="go"){ LY.scroll?lyStopScroll():lyStartScroll(); return; }
+  if(a==="slower"||a==="faster"){ LY.speed=Math.max(0.4,Math.min(2.5,+(LY.speed*(a==="faster"?1.15:1/1.15)).toFixed(2))); const sp=document.getElementById("lySpd"); if(sp) sp.textContent=Math.round(LY.speed*100)+"%"; return; }
+  if(a==="top"){ lyStopScroll(); const el=document.getElementById("lyScroll"); if(el) el.scrollTop=0; return; }
+});
+document.addEventListener("keydown", ev=>{ if(LY.mode && ev.key==="Escape"){ ev.stopImmediatePropagation(); const c=document.querySelector('#lyx [data-ly="close"]'); if(c) c.click(); } else if(LY.mode==="play" && ev.key===" " && ev.target===document.body){ ev.preventDefault(); LY.scroll?lyStopScroll():lyStartScroll(); } }, true);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && LY.mode==="play") lyWake(); });
+
 function closeSheet(){ $("#layer").innerHTML=""; openId=null; }
 
 /* ---------- add song ---------- */
@@ -2361,7 +2585,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-28.1603";
+const APP_VERSION="2026-12-28.2106";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
@@ -2372,7 +2596,7 @@ async function checkUpdate(force){
 function appBusy(){
   const a=document.activeElement, typing=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=="checkbox" && a.type!=="range";
   const results = view==="play" && !!document.querySelector("#paStage .bigacc");
-  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId;
+  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId || !!(typeof LY!=="undefined" && LY.mode);
 }
 let updWait=null;
 // Reload by itself at most once for each new version. If the phone still serves the old copy after that
