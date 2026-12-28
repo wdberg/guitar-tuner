@@ -9,7 +9,7 @@ An Intentional Living guitar library: a guitar learning app that runs in the bro
 
 - **Today:** your next steps on a 4-stage learning path, your current song, a daily practice session, badges and a practice calendar that fits a FIFO-style roster
 - **Play-along:** notes and chords scroll towards a line; the app listens and scores each one Perfect, Good or Miss, with stars and personal bests. Includes warm-ups, scales, chord changes and play-alongs built from your song chord sheets
-- **Songs:** a library of 10,000+ songs with Spotify, chord, tab and lyric links, and chord sheets for 200+ of them. Each sheet has 3 levels: simplified chords, strumming, full song
+- **Songs:** a library of 10,000+ songs sorted into 15 genres (plus an Australian artists filter) with Spotify, chord, tab and lyric links, and chord sheets for 200+ of them. Each sheet has 3 levels: simplified chords, strumming, full song
 - **Skills:** technique, chord and strumming-pattern meters that fill up as you practise
 - **Lessons, Chords, Fretboard:** song lessons, a free study path, a chord library with 459 voicings, CAGED, scales and a note quiz
 - **Colours:** 8 ready-made themes or your own header, accent, background, card and text colours, plus light, dark or match phone (Today → Colours)
