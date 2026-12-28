@@ -1,0 +1,22 @@
+name: Keep sync awake
+# Free Supabase projects pause after a week with no activity.
+# This checks in with the Fretwise sync database twice a week so it stays awake.
+on:
+  schedule:
+    - cron: "17 2 * * 1,4"   # Mondays and Thursdays, about 10:17 am Perth time
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check in with the sync database
+        run: |
+          API=https://fwjcifvjfdbjthgybrsc.supabase.co/rest/v1/rpc
+          KEY=sb_publishable_D7ktIi1MWI7bCvI_cnqoyQ_WnVJGVz-
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          curl -fsS -X POST "$API/fretwise_push" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d "{\"p_code\":\"keepalive-heartbeat-fretwise\",\"p_data\":{\"heartbeat\":\"$NOW\"}}"
+          echo
+          curl -fsS -X POST "$API/fretwise_pull" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"p_code":"keepalive-heartbeat-fretwise"}'
+          echo
