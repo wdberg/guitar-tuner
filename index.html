@@ -1229,7 +1229,8 @@ const LY_MAPS=[{
   ]}];
 function lyMapFor(s){ return LY_MAPS.find(m=>m.title.test(clean(s.t)) && m.artist.test(s.a||"")) || null; }
 function lyApplyMap(text, m){
-  const paras=String(text).replace(/\r/g,"").split(/\n\s*\n/).map(p=>p.split("\n").filter(l=>l.trim()));
+  const bare=x=>String(x).toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+  const paras=String(text).replace(/\r/g,"").split(/\n\s*\n/).map(p=>p.split("\n").filter(l=>l.trim() && !(m.title.test(l.trim()) && bare(l)===bare(l.match(m.title)[0]))));
   const out=[`{note: ${m.note}}`,"[Intro]",`{strum: ${m.strum.Intro}}`,m.intro,""];
   paras.forEach(lines=>{
     if(!lines.length) return;
@@ -2673,7 +2674,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-29.0010";
+const APP_VERSION="2026-12-29.0025";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
