@@ -1198,7 +1198,9 @@ function lySongPanel(s,e){
     <div class="row" style="margin-top:10px"><button class="btn primary" data-ly="play">▶ Play along with words</button><button class="btn" data-ly="place">Place chords</button><button class="btn ghost" data-ly="text">Edit text</button></div></div>`;
   return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
     <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved only on your devices.</p>
-    <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a></div></div>`;
+    <ol class="note" style="margin:0 0 10px;padding-left:20px"><li>Tap <b>Find the lyrics</b> and copy the words from that page.</li><li>Tap <b>Make a chord sheet</b> and paste them in.</li><li>Tap a chord, then tap the word you change on. Repeat, then tap <b>Done</b>.</li></ol>
+    <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a></div>
+    <p class="note" style="margin:8px 0 0"><a href="#guide" data-lyhelp>Full step-by-step guide with pictures</a></p></div>`;
 }
 /* ----- full-screen editor / player ----- */
 const LY={s:null,text:"",mode:"",sel:"",undo:[],scroll:null,speed:1,size:+(localStorage.getItem("fw-ly-size")||19),wake:null};
@@ -1224,7 +1226,7 @@ function lyDraw(){
     <div class="lybody"><div class="lywrap">
       <p class="note" style="margin:0 0 8px">${LY.mode==="new"?"<b>Step 1.</b> Paste the lyrics here. ":""}Lyrics on their own are fine: you'll tap words to add chords next. If you paste chords and words together (chords on the line above the words, like on Ultimate Guitar), they'll line up automatically. Lines like <span class="keycap">[Chorus]</span> become section headings.</p>
       <textarea id="lyTxt" rows="18" style="width:100%;font-size:15px;line-height:1.5" placeholder="[Verse 1]&#10;Paste the words here…">${esc(LY.text)}</textarea>
-      <div class="row" style="margin-top:8px"><a class="btn sm" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn sm" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a>${LY.text?`<button class="btn sm ghost" data-ly="wipe">Delete this sheet</button>`:""}</div>
+      <div class="row" style="margin-top:8px"><a class="btn sm" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn sm" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn sm ghost" href="#guide" data-lyhelp>How it works</a>${LY.text?`<button class="btn sm ghost" data-ly="wipe">Delete this sheet</button>`:""}</div>
     </div></div>`;
     const ta=document.getElementById("lyTxt"); if(!LY.text) setTimeout(()=>ta.focus(),60);
     return;
@@ -1237,7 +1239,7 @@ function lyDraw(){
       <p class="note" style="margin:6px 0 0">${LY.sel==="__erase"?"Tap a chord on the words to remove it.":`Tap the word where you change to <b>${esc(LY.sel)}</b>. Tap a word again to clear it.`}</p></div>
     <div class="lybody"><div class="lywrap"><div class="lysheet edit" style="font-size:${LY.size}px">${lyRender(LY.text,true)}</div>
       <p class="note" style="margin-top:16px">Tip: for a chord in the middle of a word, or a chord-only line, use <b>Edit text</b> and type it in brackets, like <span class="keycap">[G]</span>.</p>
-      <div class="row"><button class="btn sm" data-ly="text">Edit text</button></div></div></div>`;
+      <div class="row"><button class="btn sm" data-ly="text">Edit text</button><a class="btn sm ghost" href="#guide" data-lyhelp>How it works</a></div></div></div>`;
     return;
   }
   if(LY.mode==="play"){
@@ -1294,6 +1296,9 @@ document.addEventListener("click", ev=>{
 });
 document.addEventListener("keydown", ev=>{ if(LY.mode && ev.key==="Escape"){ ev.stopImmediatePropagation(); const c=document.querySelector('#lyx [data-ly="close"]'); if(c) c.click(); } else if(LY.mode==="play" && ev.key===" " && ev.target===document.body){ ev.preventDefault(); LY.scroll?lyStopScroll():lyStartScroll(); } }, true);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && LY.mode==="play") lyWake(); });
+document.addEventListener("click", ev=>{ if(!ev.target.closest("[data-lyhelp]")) return; ev.preventDefault();
+  if(LY.mode){ const ta=document.getElementById("lyTxt"); if(ta && ta.value!==LY.text){ LY.text=ta.value; lySave(true); } lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; }
+  closeSheet(); location.hash="guide"; setTimeout(()=>{ const g=document.getElementById("g-lyrics"); if(g) g.scrollIntoView({behavior:"smooth",block:"start"}); },200); });
 
 function closeSheet(){ $("#layer").innerHTML=""; openId=null; }
 
@@ -2500,7 +2505,7 @@ const TOUR=[
  {t:"3. Play along and get scored",b:"Chords and notes scroll towards the orange line. Play them as they reach it. The mic listens and marks each one Perfect, Good or Miss.",fig:miniHighway},
  {t:"4. Follow the lit-up neck",b:"Under the highway, the strings to play light up. Pale means get ready, bright means play now, green means the app heard you. Dotted circles show what's next.",fig:miniNeck},
  {t:"5. Learn songs in 3 levels",b:"Open a song in the Library and work through Level 1 (easy chords), Level 2 (strumming) and Level 3 (the full song). Each level has its own play-along.",fig:()=>`<div class="seg lvlseg" style="max-width:320px;margin:0 auto"><button type="button" aria-pressed="true">1 · Simplified</button><button type="button">2 · Strumming</button><button type="button">3 · Full song</button></div>`},
- {t:"You're ready",b:"The Guide tab has everything here plus how to read tabs, chord diagrams and strum patterns. Add Fretwise to your Home Screen from Safari's Share button so it opens like an app.",fig:()=>`<div class="gicon gdone">✓</div>`}
+ {t:"You're ready",b:"The Guide tab has everything here plus how to make your own lyric and chord sheets, how to read tabs, chord diagrams and strum patterns. Add Fretwise to your Home Screen from Safari's Share button so it opens like an app.",fig:()=>`<div class="gicon gdone">✓</div>`}
 ];
 let tourI=0;
 function openTour(){ tourI=0; drawTour(); }
@@ -2562,6 +2567,13 @@ const GUIDE=[
    ["Lessons","Nine song-skill lessons, a fretboard path (notes, CAGED, scales) and free books and courses, all in order."],
    ["Skills","Meters fill up from lessons you've ticked off and play-along stars. Chords you play cleanly appear here too."],
    ["Badges and streaks","Practise a little most days. Streaks, hours and three-star runs unlock badges on Today."]],go:["#skills","Open Skills"]},
+ {id:"lyrics",t:"Make a lyric and chord sheet",fig:()=>`<div class="lysheet" style="font-size:17px;text-align:left;max-width:320px;margin:0 auto">${lyRender("[Chorus]\n[G]Your words go [D]here with the\n[Em]chord on the [C]word you change on",false)}</div>`,steps:[
+   ["Open the song","In the Library, tap a song. Near the top is Lyrics & chords. Tap Make a chord sheet."],
+   ["Copy the words","Tap Find the lyrics (or Find chords + words for a site such as Ultimate Guitar that shows chords above the words). Select the text on that page and tap Copy."],
+   ["Paste them in","Come back to Fretwise, hold in the big box and tap Paste, then tap Next: place chords. Chords that were above the words are lined up for you."],
+   ["Tap the chord changes","Pick a chord from the buttons at the top, then tap the word where you change to it. Tap the word again to clear it. Undo takes back the last tap, and + Other adds any chord, like Cadd9."],
+   ["Play from it","Tap Done. You get big words with the chords on top, the strum pattern, capo and chord shapes. Tap Auto-scroll and play. Slower and Faster set the pace, A− and A+ the text size."],
+   ["Change it later","Place chords and Edit text are under the song's sheet. Your sheets are saved on your devices and sync to the others, and Show → My lyric sheets in the Library lists them."]],go:["#library","Open the Library"]},
  {id:"help",t:"If something isn't working",steps:[
    ["It doesn't hear me","Allow the microphone (Settings → Apps → Safari → Microphone). Put the phone near the soundhole, play in a quiet room, and close Fretwise fully before trying again."],
    ["No sound from tones or the click","Turn the volume up. Headphones help a lot with low notes."],
@@ -2585,7 +2597,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-28.2106";
+const APP_VERSION="2026-12-28.2109";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
