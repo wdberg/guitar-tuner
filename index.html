@@ -362,6 +362,7 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
 .mtread{text-align:center}
 .mtnote{font:700 54px/1 var(--f-display)}
 .mtbar{position:relative;height:18px;border-radius:9px;background:var(--sunk);margin:12px auto 4px;max-width:420px}
+.miclvl{display:flex;align-items:center;gap:8px;max-width:420px;margin:8px auto 0;font-size:12px;font-weight:600;color:var(--muted)}.miclvl>div{flex:1;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden}.miclvl i{display:block;height:100%;width:0;background:var(--muted);transition:width .08s}.miclvl i.on{background:var(--good)}.miclvl.sm{display:inline-flex;width:110px;margin:0 0 0 10px;vertical-align:middle}
 .mtzone{position:absolute;left:45%;width:10%;top:0;bottom:0;background:var(--good-soft);border-radius:4px}
 .mtbar i{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:var(--accent);border-radius:2px;transition:left .08s}
 .mtbar i.ok{background:var(--good)}
@@ -1913,7 +1914,7 @@ async function micStart(){
   MIC_WANT=true; setAudioMode("play-and-record");
   const ctx=ac(); if(!ctx){ MIC_WANT=false; MIC.err="This browser can't process audio."; return false; }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    MIC.err = IN_CLAUDE ? "The microphone isn't available inside Claude. Open your guitar app from its GitHub link instead." : "This browser can't use the microphone. Try Safari or Chrome.";
+    MIC.err = IN_CLAUDE ? "The microphone isn't available inside Claude. Open your guitar app from its GitHub link instead." : "This browser can't use the microphone. If you opened Fretwise from a link inside another app (Messages, Messenger, Instagram, Facebook, Gmail), open it in Safari or Chrome instead.";
     return false; }
   MIC_WANT=true; setAudioMode("play-and-record");
   const ask=c=>navigator.mediaDevices.getUserMedia(c);
@@ -1923,7 +1924,7 @@ async function micStart(){
   }catch(e){
     MIC_WANT=false; setAudioMode("playback");
     const n=e&&e.name;
-    MIC.err = (n==="NotAllowedError"||n==="SecurityError") ? "Microphone access is blocked. On iPhone or iPad: Settings → Apps → Safari → Microphone → Allow, then close and reopen Fretwise."
+    MIC.err = (n==="NotAllowedError"||n==="SecurityError") ? "Microphone access is blocked. iPhone or iPad: Settings → Apps → Safari → Microphone → Allow, then close and reopen Fretwise. Android or a computer: tap the icon beside the web address, set Microphone to Allow, then reload the page."
       : n==="NotFoundError" ? "No microphone was found on this device."
       : n==="NotReadableError" ? "Another app is using the microphone right now: a phone or FaceTime call, Siri, a voice memo, or Fretwise open in a Safari tab as well as on your Home Screen. Close it and try again."
       : `The microphone couldn't start (${esc(n||"unknown error")}). Close Fretwise fully and reopen it, then try again.`;
@@ -1934,14 +1935,33 @@ async function micStart(){
   MIC.an=ctx.createAnalyser(); MIC.an.fftSize=4096; MIC.buf=new Float32Array(4096);
   MIC.anF=ctx.createAnalyser(); MIC.anF.fftSize=8192; MIC.anF.smoothingTimeConstant=0.15; MIC.fbuf=new Float32Array(4096);
   MIC.src.connect(hp); hp.connect(MIC.an); hp.connect(MIC.anF);
-  MIC.on=true; MIC.err=""; return true;
+  MIC.on=true; MIC.err=""; MIC.floor=0.001; MIC.lvl=0; MIC.startAt=performance.now(); MIC.lastSound=0; MIC.lastNote=0; return true;
 }
 function micStop(){ if(MIC.stream) MIC.stream.getTracks().forEach(t=>t.stop()); try{ MIC.src && MIC.src.disconnect(); }catch(e){} MIC.stream=null; MIC.on=false; MIC_WANT=false; setAudioMode("playback"); }
 function micLevel(){ if(!MIC.on) return 0; MIC.an.getFloatTimeDomainData(MIC.buf); let r=0; for(let i=0;i<MIC.buf.length;i++) r+=MIC.buf[i]*MIC.buf[i]; return Math.sqrt(r/MIC.buf.length); }
+/* adaptive gate: learns the room's background level so quiet mics and soft playing still count */
+function micGate(rms){
+  const f=MIC.floor||0.001;
+  if(rms<f) MIC.floor=f*0.8+rms*0.2; else if(rms<f*2) MIC.floor=f*0.99+rms*0.01;
+  MIC.floor=Math.max(0.0003,MIC.floor); MIC.lvl=rms;
+  const open = rms > Math.max(0.0007, MIC.floor*2.5);
+  if(open) MIC.lastSound=performance.now();
+  return open;
+}
+function micLevelPct(){ const db=20*Math.log10(Math.max(1e-6,MIC.lvl||0)); return Math.max(0,Math.min(100,(db+66)*100/56)); }
+/* plain-English hint when nothing useful is coming through */
+function micHint(){
+  if(!MIC.on) return "";
+  const now=performance.now(), since=now-MIC.startAt;
+  if(since<5000) return "";
+  if(now-(MIC.lastSound||0)>5000) return "I can't hear your guitar yet. Hold your phone or iPad close to the sound hole and pluck firmly. If AirPods or other headphones are connected, disconnect them, because their microphone is used instead.";
+  if(now-(MIC.lastNote||0)>6000) return "I can hear sound but not a clear note. Pluck one string at a time, let it ring, and keep background noise down.";
+  return "";
+}
 /* YIN pitch detection on the last time-domain buffer */
-function yinPitch(buf, sr){
+function yinPitch(buf, sr, minRms){
   const N=buf.length; let rms=0; for(let i=0;i<N;i++) rms+=buf[i]*buf[i]; rms=Math.sqrt(rms/N);
-  if(rms<0.008) return null;
+  if(rms<(minRms==null?0.008:minRms)) return null;
   const minLag=Math.floor(sr/1000), maxLag=Math.min(Math.floor(sr/55),Math.floor(N/2)), W=N-maxLag;
   const d=new Float32Array(maxLag+1);
   for(let t=1;t<=maxLag;t++){ let s=0; for(let i=0;i<W;i++){ const v=buf[i]-buf[i+t]; s+=v*v; } d[t]=s; }
@@ -1953,10 +1973,10 @@ function yinPitch(buf, sr){
   let x=tau; if(tau>1&&tau<maxLag){ const a=cm[tau-1],b=cm[tau],c=cm[tau+1],den=a-2*b+c; if(den) x=tau+0.5*(a-c)/den; }
   return {freq:sr/x, clarity:1-cm[tau], rms};
 }
-function micPitch(){ if(!MIC.on) return null; MIC.an.getFloatTimeDomainData(MIC.buf); return yinPitch(MIC.buf, actx.sampleRate); }
+function micPitch(){ if(!MIC.on) return null; const lvl=micLevel(); if(!micGate(lvl)) return null; const r=yinPitch(MIC.buf, actx.sampleRate, 0); if(r && r.clarity>0.82) MIC.lastNote=performance.now(); return r; }
 function micChroma(){
   if(!MIC.on) return null;
-  const lvl=micLevel(); if(lvl<0.01) return null;
+  const lvl=micLevel(); if(!micGate(lvl)) return null; MIC.lastNote=performance.now();
   MIC.anF.getFloatFrequencyData(MIC.fbuf);
   const sr=actx.sampleRate, n=MIC.anF.fftSize, ch=new Float32Array(12);
   const lo=Math.floor(70*n/sr), hi=Math.min(MIC.fbuf.length-1, Math.ceil(1100*n/sr));
@@ -1991,7 +2011,8 @@ function micTunerPanel(){
       <div class="mtbar" aria-hidden="true"><span class="mtzone"></span><i id="mtnNeedle" style="left:50%"></i></div>
       <div class="mtscale"><span>flat</span><span>in tune</span><span>sharp</span></div>
       <p id="mtnStatus" style="margin:8px 0 0;font-weight:700;min-height:22px">${MIC.err?esc(MIC.err):"Press Start listening, then pluck one string and let it ring."}</p>
-      <p class="note" id="mtnMeta" style="margin:2px 0 0;min-height:18px"></p></div>
+      <p class="note" id="mtnMeta" style="margin:2px 0 0;min-height:18px"></p>
+      ${MIC.on&&mtunRaf?`<div class="miclvl" title="Microphone level"><span>Mic</span><div><i id="mtnLvl"></i></div></div>`:""}</div>
     <p class="note" style="margin:6px 0 0">It picks the nearest string in the tuning below. Tap a string button below to hear its target note too.</p></div>`;
 }
 function mtunLoop(){
@@ -2008,6 +2029,8 @@ function mtunLoop(){
       if(el("mtnStatus")){ const turn=turnText(best); el("mtnStatus").textContent = ok ? `✓ String ${6-best} is in tune` : Math.abs(cents)>150 ? `String ${6-best}: far ${cents<0?"too low":"too high"}` : `String ${6-best}: ${cents<0?"flat, turn "+turn+" to raise":"sharp, turn the other way to lower"} (${Math.round(Math.abs(cents))} cents)`; el("mtnStatus").style.color=ok?"var(--good)":"var(--accent)"; }
       if(el("mtnMeta")) el("mtnMeta").textContent=`${f.toFixed(1)} Hz · target ${target.toFixed(1)} Hz`;
     } else if(r===null){ mtunHist=[]; }
+    const lv=el("mtnLvl"); if(lv){ lv.style.width=micLevelPct()+"%"; lv.className=(performance.now()-(MIC.lastSound||0)<300)?"on":""; }
+    const hint=micHint(), stx=el("mtnStatus"); if(stx && hint && (!r || r.clarity<=0.85)){ stx.textContent=hint; stx.style.color="var(--warn)"; }
   }
   mtunRaf=requestAnimationFrame(mtunLoop);
 }
@@ -2015,7 +2038,7 @@ async function mtunToggle(){
   if(mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; if(!PA.running) micStop(); renderTuner(); return; }
   stopLoop&&stopLoop(); stopHold&&stopHold();
   const ok=await micStart(); if(!ok){ renderTuner(); toast(MIC.err); return; }
-  renderTuner(); mtunRaf=requestAnimationFrame(mtunLoop);
+  mtunRaf=requestAnimationFrame(mtunLoop); renderTuner();
 }
 document.addEventListener("click", ev=>{ if(ev.target.closest("[data-mtun]")) mtunToggle(); });
 window.addEventListener("hashchange",()=>{ if(location.hash!=="#tuner" && mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; if(!PA.running) micStop(); } });
@@ -2338,7 +2361,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-28.1004";
+const APP_VERSION="2026-12-28.1603";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
@@ -2416,7 +2439,7 @@ function drawHighway(beat){
   // count-in
   if(beat<4 && beat>=0){ g.fillStyle=acc; g.font="700 46px "+getComputedStyle(document.body).fontFamily; g.textAlign="center"; g.fillText(String(4-Math.floor(beat)),W*0.6,H/2+16); g.textAlign="left"; }
   const fb=document.getElementById("paFb"); if(fb){ fb.textContent=PA.last; fb.className="pafb "+PA.lastCls; }
-  const hd=document.getElementById("paHeard"); if(hd) hd.textContent = PA.listen ? (PA.heard?("Hearing: "+PA.heard):"Listening…") : "Listening off";
+  const hd=document.getElementById("paHeard"); if(hd){ const h=PA.listen?micHint():""; hd.innerHTML = PA.listen ? (h?`<span style="color:var(--warn);font-weight:600">${esc(h)}</span>`:(PA.heard?("Hearing: "+esc(PA.heard)):"Listening…"))+`<span class="miclvl sm"><span>Mic</span><div><i style="width:${micLevelPct()}%"></i></div></span>` : "Listening off"; }
   const sc=document.getElementById("paScore"); if(sc){ const done=PA.ev.filter(e=>e.res&&e.res!=="skip"); const pts=done.reduce((a,e)=>a+(e.res==="perfect"?1:e.res==="good"?0.7:0),0); sc.textContent = done.length?Math.round(100*pts/done.length)+"%":"–"; }
 }
 function paFinish(){
