@@ -403,7 +403,7 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
   body.lyprint .lybody{overflow:visible;padding:0}body.lyprint .lybody>.lywrap>div[style*="60vh"]{display:none}
   body.lyprint .lysheet{font-size:12.5pt!important;columns:2;column-gap:10mm}
   body.lyprint .lyseg b{color:#b4530e}body.lyprint .lysec{color:#000;break-after:avoid}
-  body.lyprint .lyline,body.lyprint .lystrum{break-inside:avoid}body.lyprint .lystrum{break-after:avoid}body.lyprint .lynote{background:#f1f1f1;color:#333;column-span:all}
+  body.lyprint .lyline,body.lyprint .lystrum{break-inside:avoid}body.lyprint .lystrum{break-after:avoid}body.lyprint .lynote{background:#f1f1f1;color:#333;column-span:all}body.lyprint .lytab{font-size:7.5pt;white-space:pre;overflow:visible;break-inside:avoid}
 }
 .lyft{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--line);background:var(--surface)}
 .mtzone{position:absolute;left:45%;width:10%;top:0;bottom:0;background:var(--good-soft);border-radius:4px}
@@ -1127,7 +1127,7 @@ function lySection(line){
   if(m[1] && lyIsChord(v)) return null;
   return v || null;
 }
-function lyIsTab(line){ return /^\s*[eBGDAEbgda]\s?[|:][-0-9|hpbrx\/\\~^().sv*= ]{4,}$/.test(line); }
+function lyIsTab(line){ return /^\s*[A-Ga-g][b#]?\s?[|:][-0-9|hpbrx\/\\~^().sv*= ]{4,}$/.test(line); }
 /* chords-over-words (Ultimate Guitar style) -> inline [C]hords */
 function lyChordLine(line){
   const toks=line.replace(/\[\/?ch\]/g,"").trim().split(/\s+/).filter(Boolean);
@@ -2674,7 +2674,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-29.0025";
+const APP_VERSION="2026-12-29.0037";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
