@@ -392,7 +392,7 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
 button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:block}button.lysec span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--accent);margin-left:6px}
 .lytab{font:12px/1.4 var(--f-mono);margin:.2em 0;overflow-x:auto;white-space:pre}
 .lyinfo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--line)}
-.lydiag{display:flex;gap:4px;overflow-x:auto;width:100%}.lydiag figure{margin:0;text-align:center;flex:none}.lydiag svg{width:52px;height:64px}.lydiag figcaption{font:700 12px var(--f-mono)}
+.lydiag{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0}.lydiag figure{margin:0;text-align:center;flex:none}.lydiag svg{width:52px;height:64px}.lydiag figcaption{font:700 12px var(--f-mono)}
 @media print{
   @page{size:A4;margin:14mm 14mm 16mm}
   body.lyprint>*:not(#lyx){display:none!important}
@@ -402,8 +402,34 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
   body.lyprint .lyinfo{border:0;padding:0 0 3mm}body.lyprint .lydiag svg{width:44px;height:54px}
   body.lyprint .lybody{overflow:visible;padding:0}body.lyprint .lybody>.lywrap>div[style*="60vh"]{display:none}
   body.lyprint .lysheet{font-size:12.5pt!important;columns:2;column-gap:10mm}
+  body.lyprint .lysheet.rich{columns:auto;font-size:11pt!important}
+  body.lyprint .lysheet.rich .lyflow{display:none}body.lyprint .lysheet.rich .lymono{display:block;overflow:visible;font-size:.82em}body.lyprint .lymono b{color:#000}
+  body.lyprint .lysheet.rich .lysect.has{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);column-gap:8mm;align-items:start}
+  body.lyprint .lysheet.rich .lysect.has>.lysec{grid-column:1;grid-row:1}body.lyprint .lysheet.rich .lysect.has>.lyaside{grid-column:2;grid-row:1/span 2;margin:0;background:none;padding:0}body.lyprint .lysheet.rich .lysect.has>.lyrows{grid-column:1;grid-row:2}
+  body.lyprint .lysheet.rich .lysect.has .lysec i{display:block;flex:1;border-top:1px dashed #999;position:relative;margin-right:-8mm}
+  body.lyprint .lysect{break-inside:avoid}body.lyprint .lymeta{border-color:#999}body.lyprint .lybars b{color:#000}body.lyprint .lydiag{border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:2mm 0;margin-top:2mm}
   body.lyprint .lyseg b{color:#b4530e}body.lyprint .lysec{color:#000;break-after:avoid}
   body.lyprint .lyline,body.lyprint .lystrum{break-inside:avoid}body.lyprint .lystrum{break-after:avoid}body.lyprint .lynote{background:#f1f1f1;color:#333;column-span:all}body.lyprint .lytab{font-size:7.5pt;white-space:pre;overflow:visible;break-inside:avoid}
+}
+.lywrap.wide{max-width:1000px}
+.lymono{display:none;margin:0 0 .3em;font:.86em/1.3 var(--f-mono);white-space:pre;overflow-x:auto}.lymono b{color:var(--accent);font-weight:700}
+.lystrum2 .c{min-width:.95em!important}
+.lymeta{display:grid;grid-template-columns:auto auto;gap:1px 8px;font-size:11px;line-height:1.35;border-left:2px solid var(--line);padding-left:8px;order:2;margin-left:auto}.lymeta span{text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;text-align:right}.lymeta b{text-transform:uppercase;font-weight:700}
+.lysheet.rich .lysect{margin:0 0 1.1em;break-inside:avoid-page}
+.lysheet.rich .lysec{display:flex;align-items:center;gap:8px;margin:0 0 .5em;color:var(--ink);font:800 .8em var(--f-mono);letter-spacing:.06em}
+.lysheet.rich .lysec i{display:none}
+.lyaside{background:var(--sunk);border-radius:10px;padding:8px 12px;margin:0 0 .6em;font-size:.85em}
+.lyat{font:800 .8em var(--f-mono);text-transform:uppercase;letter-spacing:.06em;margin:0 0 .25em}.lyat.sm{font-size:.68em;margin-top:.5em;color:var(--muted)}
+.lybars{font:700 .85em var(--f-mono);margin:.1em 0 .5em;color:var(--ink);white-space:normal}.lybars i{font-style:normal;color:var(--muted);font-weight:400;margin:0 .15em}.lybars b{color:var(--accent);margin-right:.35em}.lybars em{font-style:normal;color:var(--muted)}
+.lyaside .lybars{margin:.1em 0 .2em}
+.lystrum2{display:flex;flex-wrap:wrap;align-items:flex-end;font-family:var(--f-mono);margin:.15em 0 .35em}
+.lystrum2 .c{display:inline-flex;flex-direction:column;align-items:center;min-width:1.15em}.lystrum2 .c b{font-size:1.05em;line-height:1.1;color:var(--ink)}.lystrum2 .c.rest b{color:var(--muted)}.lystrum2 .c small{font-size:.62em;color:var(--muted);line-height:1.2}
+.lystrum2 .sep{width:1px;align-self:stretch;background:var(--line);margin:0 .35em}
+@media (min-width:760px){
+  .lysheet.rich .lyflow{display:none}.lysheet.rich .lymono{display:block}
+  .lysheet.rich .lysect.has{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);column-gap:22px;align-items:start}
+  .lysheet.rich .lysect.has>.lysec{grid-column:1;grid-row:1}.lysheet.rich .lysect.has>.lyaside{grid-column:2;grid-row:1/span 2;margin:0}.lysheet.rich .lysect.has>.lyrows{grid-column:1;grid-row:2}
+  .lysheet.rich .lysect.has .lysec i{display:block;flex:1;border-top:1.5px dashed var(--line);position:relative;margin-right:-22px}.lysheet.rich .lysect.has .lysec i::after{content:"";position:absolute;right:-1px;top:-5px;border:4px solid transparent;border-left:6px solid var(--line)}
 }
 .lyft{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--line);background:var(--surface)}
 .mtzone{position:absolute;left:45%;width:10%;top:0;bottom:0;background:var(--good-soft);border-radius:4px}
@@ -1127,6 +1153,7 @@ function lySection(line){
   if(m[1] && lyIsChord(v)) return null;
   return v || null;
 }
+function lyIsBars(line){ const t=line.trim(); if(!/^\|/.test(t) || t.split("|").length<3) return false; return t.replace(/[|]/g," ").split(/\s+/).filter(Boolean).every(x=>lyIsChord(x.replace(/^\(|\)$/g,"")) || /^(x\d+|\(x\d+\)|%|-+|\.+|\/+)$/i.test(x)); }
 function lyIsTab(line){ return /^\s*[A-Ga-g][b#]?\s?[|:][-0-9|hpbrx\/\\~^().sv*= ]{4,}$/.test(line); }
 /* chords-over-words (Ultimate Guitar style) -> inline [C]hords */
 function lyChordLine(line){
@@ -1141,9 +1168,11 @@ function lyImport(raw){
   const out=[];
   for(let i=0;i<lines.length;i++){
     const L=lines[i].replace(/\[\/?ch\]/g,"");
+    if(lyIsBars(L)){ out.push(L.trim()); continue; }
     if(lyChordLine(L) && !lySection(L)){
       const pos=[]; const re=/\S+/g; let m; while((m=re.exec(L))){ const c=m[0].replace(/^\(|\)$/g,""); if(lyIsChord(c)) pos.push([m.index,c]); }
-      const nx=lines[i+1];
+      let nx=lines[i+1];
+      if(nx!=null && !nx.trim() && lines[i+2]!=null && lines[i+2].trim() && !lyChordLine(lines[i+2]) && !lySection(lines[i+2]) && !lyIsBars(lines[i+2]) && !/^\s*\{/.test(lines[i+2])){ i++; nx=lines[i+1]; }
       if(nx!=null && nx.trim() && !lyChordLine(nx) && !lySection(nx) && !lyIsTab(nx)){
         let t=nx; const w=Math.max(...pos.map(p=>p[0]))+1; if(t.length<w) t=t.padEnd(w," ");
         const snap=q=>{ // chords that land on a space or just inside a word go to the start of that word
@@ -1181,7 +1210,8 @@ function lyJoin(words){
 function lyParse(text){
   return String(text||"").split("\n").map(l=>{
     if(!l.trim()) return {k:"gap"};
-    const dm=l.match(/^\s*\{(strum|note)\s*:\s*([^}]*)\}\s*$/i); if(dm) return {k:dm[1].toLowerCase(),t:dm[2].trim()};
+    const dm=l.match(/^\s*\{(strum|note|chords|count|tuning|capo|key|tempo|time)\s*:\s*([^}]*)\}\s*$/i); if(dm) return {k:dm[1].toLowerCase(),t:dm[2].trim()};
+    if(lyIsBars(l)) return {k:"bars",t:l.trim()};
     const sec=lySection(l); if(sec) return {k:"sec",t:sec};
     if(lyIsTab(l)) return {k:"tab",t:l};
     return {k:"line",w:lyWords(l)};
@@ -1196,6 +1226,55 @@ function lyWordHTML(w, wi, li, edit){
   const inner=segs.map(([c,t])=>`<span class="lyseg"><b>${c?esc(c):"&#8203;"}</b><span>${t?esc(t):(c?"&nbsp;&nbsp;":"")}</span></span>`).join("");
   return edit ? `<button type="button" class="lyw ${w.ch.length?"has":""}" data-lyw="${li}|${wi}">${inner}</button>` : `<span class="lyw">${inner}</span>`;
 }
+function lyBarsHTML(t){
+  return `<div class="lybars">${t.split(/(\|)/).map(x=>x==="|"?'<i>|</i>':x.trim().split(/\s+/).filter(Boolean).map(c=>/^\(?x\d+\)?$/i.test(c)?`<em>${esc(c)}</em>`:`<b>${esc(c)}</b>`).join(" ")).join(" ")}</div>`;
+}
+function lyStrumHTML(p, count){
+  let pat=String(p||"").trim(); const tail=(pat.match(/\s*\(([^)]*)\)\s*$/)||[])[1]||""; pat=pat.replace(/\s*\([^)]*\)\s*$/,"");
+  if(/^[DUdu\-x|. ]+$/.test(pat) && /\s/.test(pat)) pat=pat.replace(/\s+/g,"");
+  if(!/^[DUdu\-x|.]+$/.test(pat)) return `<div class="lystrum"><span class="keycap">${esc(p)}</span></div>`;
+  let cnt=String(count||"").replace(/[\s|]/g,""), beat=0; const cells=[]; let k=0;
+  for(const ch of pat){
+    if(ch==="|"){ cells.push('<span class="sep"></span>'); continue; }
+    const lab = cnt ? (cnt[k]||"") : (k%2===0 ? String(++beat) : "+"); k++;
+    cells.push(`<span class="c ${ch==="-"||ch==="."?"rest":""}"><b>${ch==="-"||ch==="."?"·":ch==="D"||ch==="d"?"↓":ch==="U"||ch==="u"?"↑":esc(ch)}</b><small>${esc(lab)}</small></span>`);
+  }
+  return `<div class="lystrum2" title="${esc(p)}">${cells.join("")}</div>${tail?`<div class="note" style="font-size:.7em;margin:-.2em 0 .4em">${esc(tail)}</div>`:""}`;
+}
+function lyMeta(text,e){
+  const m={}; lyParse(text).forEach(r=>{ if(["tuning","capo","key","tempo","time"].includes(r.k)) m[r.k]=r.t; });
+  return {tuning:m.tuning||"Standard", capo:m.capo||(+e.capo?String(e.capo):"None"), key:m.key||e.k||"", tempo:[m.tempo,m.time].filter(Boolean).join(" ")};
+}
+/* play / print layout: each section's words on the left, its chords and strum in a panel beside it */
+function lyRenderRich(text){
+  const rows=lyParse(text), secs=[]; let cur={head:null,rows:[],strum:[],count:[],chords:[]}; secs.push(cur);
+  rows.forEach((r,li)=>{
+    if(r.k==="sec"){ cur={head:r.t,rows:[],strum:[],count:[],chords:[]}; secs.push(cur); return; }
+    if(r.k==="strum"){ cur.strum.push(r.t); return; } if(r.k==="count"){ cur.count.push(r.t); return; }
+    if(r.k==="chords"){ cur.chords.push(r.t); return; }
+    if(["tuning","capo","key","tempo","time"].includes(r.k)) return;
+    cur.rows.push([r,li]);
+  });
+  const body=rs=>{ while(rs.length && rs[0][0].k==="gap") rs.shift(); while(rs.length && rs[rs.length-1][0].k==="gap") rs.pop();
+    return rs.map(([r,li])=> r.k==="bars" ? lyBarsHTML(r.t) : r.k==="gap" ? '<div class="lygap"></div>' : r.k==="line" ? `<div class="lyflow">${lyRender(lyLineText(r),false)}</div>${lyMonoHTML(r)}` : lyRender(lyLineText(r),false)).join(""); };
+  return secs.filter(x=>x.head||x.rows.some(r=>r[0].k!=="gap")||x.strum.length).map(x=>{
+    const aside = x.strum.length || x.chords.length;
+    return `<section class="lysect ${aside?"has":""}">${x.head?`<div class="lysec"><span>${esc(x.head)}</span>${aside?"<i></i>":""}</div>`:""}
+      ${aside?`<aside class="lyaside"><div class="lyat">${esc(x.head||"Song")} chords</div>${x.chords.map(c=>lyBarsHTML(c.trim().startsWith("|")?c:"| "+c+" |")).join("")}${x.strum.length?`<div class="lyat sm">Strumming pattern</div>`+x.strum.map((p,i)=>lyStrumHTML(p,x.count[i])).join(""):""}</aside>`:""}
+      <div class="lyrows">${body(x.rows)}</div></section>`;
+  }).join("");
+}
+function lyMonoHTML(r){
+  let text="", chords="";
+  r.w.forEach((w,i)=>{ if(i) text+=" "; const base=text.length;
+    w.ch.forEach(x=>{ let col=base+x.pos; if(chords.length && col<chords.length+1) col=chords.length+1; chords=chords.padEnd(col," ")+x.c; });
+    text+=w.t; });
+  return `<pre class="lymono">${chords.trim()?`<b>${esc(chords)}</b>\n`:""}${esc(text)}</pre>`;
+}
+function lyLineText(r){
+  if(r.k==="note") return `{note: ${r.t}}`; if(r.k==="tab") return r.t;
+  if(r.k==="line") return lyJoin(r.w); return "";
+}
 function lyRender(text, edit, limit){
   let rows=lyParse(text); if(limit) rows=rows.slice(0,limit);
   return rows.map((r,li)=>{
@@ -1204,6 +1283,8 @@ function lyRender(text, edit, limit){
     if(r.k==="strum") return edit ? `<button type="button" class="lystrum lysecbtn" data-lystr="${li}"><span class="note">Strum</span> <span class="keycap">${esc(r.t)}</span> <span class="note">change</span></button>` : `<div class="lystrum"><span class="note">Strum</span> <span class="keycap">${esc(r.t)}</span></div>`;
     if(r.k==="note") return `<div class="lynote">${esc(r.t)}</div>`;
     if(r.k==="tab") return `<pre class="lytab">${esc(r.t)}</pre>`;
+    if(r.k==="bars") return lyBarsHTML(r.t);
+    if(!r.w) return edit ? `<div class="lynote">${esc(r.k[0].toUpperCase()+r.k.slice(1))}: ${esc(r.t)}</div>` : "";
     const any=r.w.some(w=>w.ch.length);
     const only=any && r.w.every(w=>!w.t);
     return `<div class="lyline ${any?"":"nochords"} ${only?"chordonly":""}">${r.w.map((w,wi)=>lyWordHTML(w,wi,li,edit)).join("")}</div>`;
@@ -1318,9 +1399,11 @@ function lyDraw(){
   if(LY.mode==="play"){
     const used=lyChordsUsed(LY.text).filter(c=>SHAPES[c]||libFirst(c));
     h.innerHTML=`${lyHead("", `<button class="btn sm" data-ly="print" aria-label="Print">Print</button><button class="btn sm" data-ly="smaller" aria-label="Smaller text">A−</button><button class="btn sm" data-ly="bigger" aria-label="Bigger text">A+</button>`)}
-    <div class="lyinfo">${e.strum?`<div><span class="note">Strum</span> <span class="keycap" style="font-size:15px">${esc(e.strum)}</span></div>`:""}${+e.capo?`<div><span class="note">Capo</span> <b>${esc(e.capo)}</b></div>`:""}${e.k?`<div><span class="note">Key</span> <b>${esc(e.k)}</b></div>`:""}
-      ${used.length?`<div class="lydiag">${used.map(c=>`<figure>${chordSVG(c)}<figcaption>${esc(c)}</figcaption></figure>`).join("")}</div>`:""}</div>
-    <div class="lybody" id="lyScroll"><div class="lywrap"><div class="lysheet play" style="font-size:${LY.size}px">${lyRender(LY.text,false)}</div><div style="height:60vh"></div></div></div>
+    ${(()=>{ const md=lyMeta(LY.text,e), hasSecStrum=/\{strum\s*:/i.test(LY.text);
+      return `<div class="lyinfo"><div class="lymeta"><span>Tuning</span><b>${esc(md.tuning)}</b><span>Capo</span><b>${esc(md.capo)}</b>${md.key?`<span>Key</span><b>${esc(md.key)}</b>`:""}${md.tempo?`<span>Tempo</span><b>${esc(md.tempo)}</b>`:""}</div>
+      ${!hasSecStrum && e.strum?`<div><span class="note">Strum</span> <span class="keycap" style="font-size:15px">${esc(e.strum)}</span></div>`:""}
+      ${used.length?`<div class="lydiag">${used.map(c=>`<figure><figcaption>${esc(c)}</figcaption>${chordSVG(c)}</figure>`).join("")}</div>`:""}</div>`; })()}
+    <div class="lybody" id="lyScroll"><div class="lywrap wide"><div class="lysheet play rich" style="font-size:${LY.size}px">${lyRenderRich(LY.text)}</div><div style="height:60vh"></div></div></div>
     <footer class="lyft"><button class="btn primary" data-ly="go" id="lyGo">▶ Auto-scroll</button><button class="btn sm" data-ly="slower">Slower</button><span class="keycap" id="lySpd">${Math.round(LY.speed*100)}%</span><button class="btn sm" data-ly="faster">Faster</button><button class="btn sm ghost" data-ly="top">Top</button></footer>`;
     lyWake(); document.body.classList.add("lyprint");
   } else document.body.classList.remove("lyprint");
@@ -2674,7 +2757,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-29.0037";
+const APP_VERSION="2026-12-30.0640";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
