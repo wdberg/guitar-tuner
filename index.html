@@ -601,17 +601,18 @@ const STEPS = [
 ];
 
 /* ---------- chord shapes (low E to high E) ---------- */
-const SHAPES = {C:"x32010",D:"xx0232",E:"022100",G:"320003",A:"x02220",Am:"x02210",Em:"022000",Dm:"xx0231",F:"133211",
+const SHAPES = {Dadd11:"x54030",Am6:"x02212",Em6:"022020",Dm6:"xx0201","G/B":"x20003","D/F#":"200232","C/G":"332010","C/E":"032010","C/B":"x20010","Am/G":"3x2210","G/F#":"200033","F/C":"x33211","A/C#":"x4222x","D/A":"x00232","Em/D":"xx0000","E/G#":"4x2100","Am/E":"002210","F/A":"x03211","Fmaj7/E":"0x3210",C:"x32010",D:"xx0232",E:"022100",G:"320003",A:"x02220",Am:"x02210",Em:"022000",Dm:"xx0231",F:"133211",
  B7:"x21202",E7:"020100",A7:"x02020",D7:"xx0212",G7:"320001",C7:"x32310",Cmaj7:"x32000",Fmaj7:"xx3210",Am7:"x02010",
  Em7:"022030",Dsus4:"xx0233",Dsus2:"xx0230",Asus2:"x02200",Asus4:"x02230",Cadd9:"x32033",A7sus4:"x02033",
  Bm:"x24432",Bm7:"x20202","F#m":"244222","C#m":"x46654",B:"x24442",Bb:"x13331","D/F#":"200232","G/B":"x20003",
  Esus4:"022200",Dmaj7:"xx0222",D6:"xx0202",Gm:"355333",Cm:"x35543","G#m":"466444","A/E":"002220","Am/G":"302210",
  Dm7:"xx0211","E/G#":"4x2100","Am7/G":"302010","C/G":"332010","Fsus4":"133311","Am/G#":"4x2210",
  "D6add9/F#":"200200","E7sus4":"020200","Gm7":"353333","C#m7":"x46454","Asus2/E":"002200",Fm:"133111"};
-function chordSVG(name){
+function chordSVG(name, frets){
   let f;
-  if(SHAPES[name]) f = [...SHAPES[name]].map(c => c==="x"?-1:+c);
-  else { const v = libFirst(name); if(!v) return ""; f = v.map(x => x===null?-1:x); }
+  if(frets && /^[x0-9]{6}$/i.test(frets)) f=[...frets.toLowerCase()].map(c=>c==="x"?-1:+c);
+  else if(SHAPES[name]) f = [...SHAPES[name]].map(c => c==="x"?-1:+c);
+  else { let v = libFirst(name); if(!v && /\//.test(name)){ const b=name.split("/")[0]; if(SHAPES[b]) v=[...SHAPES[b]].map(c=>c==="x"?null:+c); else v=libFirst(b); } if(!v) return ""; f = v.map(x => x===null?-1:x); }
   const fretted = f.filter(n=>n>0), max = Math.max(0,...fretted), min = fretted.length?Math.min(...fretted):1;
   const base = max>4 ? min : 1;
   const W=64,H=78,x0=10,y0=16,dx=(W-20)/5,dy=12;
@@ -1213,7 +1214,7 @@ function lyJoin(words){
 function lyParse(text){
   return String(text||"").split("\n").map(l=>{
     if(!l.trim()) return {k:"gap"};
-    const dm=l.match(/^\s*\{(strum|note|chords|count|tuning|capo|key|tempo|time)\s*:\s*([^}]*)\}\s*$/i); if(dm) return {k:dm[1].toLowerCase(),t:dm[2].trim()};
+    const dm=l.match(/^\s*\{(strum|note|chords|count|tuning|capo|key|tempo|time|define)\s*:\s*([^}]*)\}\s*$/i); if(dm) return {k:dm[1].toLowerCase(),t:dm[2].trim()};
     if(lyIsBars(l)) return {k:"bars",t:l.trim()};
     const sec=lySection(l); if(sec) return {k:"sec",t:sec};
     if(lyIsTab(l)) return {k:"tab",t:l};
@@ -1255,7 +1256,7 @@ function lyRenderRich(text){
     if(r.k==="sec"){ cur={head:r.t,rows:[],strum:[],count:[],chords:[]}; secs.push(cur); return; }
     if(r.k==="strum"){ cur.strum.push(r.t); return; } if(r.k==="count"){ cur.count.push(r.t); return; }
     if(r.k==="chords"){ cur.chords.push(r.t); return; }
-    if(["tuning","capo","key","tempo","time"].includes(r.k)) return;
+    if(["tuning","capo","key","tempo","time","define"].includes(r.k)) return;
     cur.rows.push([r,li]);
   });
   const body=rs=>{ while(rs.length && rs[0][0].k==="gap") rs.shift(); while(rs.length && rs[rs.length-1][0].k==="gap") rs.pop();
@@ -1403,12 +1404,14 @@ function lyDraw(){
     return;
   }
   if(LY.mode==="play"){
-    const used=lyChordsUsed(LY.text).filter(c=>SHAPES[c]||libFirst(c));
+    const defs={}; lyParse(LY.text).forEach(r=>{ if(r.k==="define"){ const m=r.t.match(/^(\S+)\s+([x0-9]{6})/i); if(m) defs[m[1]]=m[2]; } });
+    const used=lyChordsUsed(LY.text); lyParse(LY.text).forEach(r=>{ if(r.k==="bars"||r.k==="chords") r.t.replace(/[|]/g," ").split(/\s+/).forEach(c=>{ if(c && lyIsChord(c) && !used.includes(c)) used.push(c); }); });
+    for(let i=used.length-1;i>=0;i--) if(!(defs[used[i]]||chordSVG(used[i]))) used.splice(i,1);
     h.innerHTML=`${lyHead("", `<button class="btn sm" data-ly="print" aria-label="Print">Print</button><button class="btn sm" data-ly="smaller" aria-label="Smaller text">A−</button><button class="btn sm" data-ly="bigger" aria-label="Bigger text">A+</button>`)}
     ${(()=>{ const md=lyMeta(LY.text,e), hasSecStrum=/\{strum\s*:/i.test(LY.text);
       return `<div class="lyinfo"><div class="lymeta"><span>Tuning</span><b>${esc(md.tuning)}</b><span>Capo</span><b>${esc(md.capo)}</b>${md.key?`<span>Key</span><b>${esc(md.key)}</b>`:""}${md.tempo?`<span>Tempo</span><b>${esc(md.tempo)}</b>`:""}</div>
       ${!hasSecStrum && e.strum?`<div><span class="note">Strum</span> <span class="keycap" style="font-size:15px">${esc(e.strum)}</span></div>`:""}
-      ${used.length?`<div class="lydiag">${used.map(c=>`<figure><figcaption>${esc(c)}</figcaption>${chordSVG(c)}</figure>`).join("")}</div>`:""}</div>`; })()}
+      ${used.length?`<div class="lydiag">${used.map(c=>`<figure><figcaption>${esc(c)}</figcaption>${chordSVG(c,defs[c])}</figure>`).join("")}</div>`:""}</div>`; })()}
     <div class="lybody" id="lyScroll"><div class="lywrap wide"><div class="lysheet play rich" style="font-size:${LY.size}px">${lyRenderRich(LY.text)}</div><div style="height:60vh"></div></div></div>
     <footer class="lyft"><button class="btn primary" data-ly="go" id="lyGo">▶ Auto-scroll</button><button class="btn sm" data-ly="slower">Slower</button><span class="keycap" id="lySpd">${Math.round(LY.speed*100)}%</span><button class="btn sm" data-ly="faster">Faster</button><button class="btn sm ghost" data-ly="top">Top</button></footer>`;
     lyWake(); document.body.classList.add("lyprint");
@@ -2764,7 +2767,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0658";
+const APP_VERSION="2026-12-30.0712";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
