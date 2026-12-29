@@ -410,7 +410,7 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
   body.lyprint .lysheet.rich .lysect.has{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);column-gap:8mm;align-items:start}
   body.lyprint .lysheet.rich .lysect.has>.lysec{grid-column:1;grid-row:1}body.lyprint .lysheet.rich .lysect.has>.lyaside{grid-column:2;grid-row:1/span 2;margin:0;background:none;padding:0}body.lyprint .lysheet.rich .lysect.has>.lyrows{grid-column:1;grid-row:2}
   body.lyprint .lysheet.rich .lysect.has .lysec i{display:block;flex:1;border-top:1px dashed #999;position:relative;margin-right:-8mm}
-  body.lyprint .lysect{break-inside:avoid}body.lyprint .lymeta{border-color:#999}body.lyprint .lybars b{color:#000}body.lyprint .lydiag{border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:2mm 0;margin-top:2mm}
+  body.lyprint .lysect{break-inside:auto}body.lyprint .lysheet.rich .lysect.has:has(.lytabblk){display:block}body.lyprint .lysheet.rich .lysect.has:has(.lytabblk)>.lyaside{margin:0 0 3mm;border-left:2px solid #ccc;padding-left:3mm}body.lyprint .lysheet.rich .lysect.has:has(.lytabblk) .lysec i{display:none}body.lyprint .lysect>.lysec{break-after:avoid}body.lyprint .lymeta{border-color:#999}body.lyprint .lybars b{color:#000}body.lyprint .lydiag{border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:2mm 0;margin-top:2mm}
   body.lyprint .lyseg b{color:#b4530e}body.lyprint .lysec{color:#000;break-after:avoid}
   body.lyprint .lyline,body.lyprint .lystrum{break-inside:avoid}body.lyprint .lystrum{break-after:avoid}body.lyprint .lynote{background:#f1f1f1;color:#333;column-span:all}body.lyprint .lytab{font-size:7.5pt;white-space:pre;overflow:visible;break-inside:avoid}body.lyprint .lytabblk{background:none;border-left:2px solid #999;break-inside:avoid;padding:1mm 2mm}
 }
@@ -1158,7 +1158,7 @@ function lySection(line){
   return v || null;
 }
 function lyIsBars(line){ const t=line.trim(); if(!/^\|/.test(t) || t.split("|").length<3) return false; return t.replace(/[|]/g," ").split(/\s+/).filter(Boolean).every(x=>lyIsChord(x.replace(/^\(|\)$/g,"")) || /^(x\d+|\(x\d+\)|%|-+|\.+|\/+)$/i.test(x)); }
-function lyIsTab(line){ return /^\s*[A-Ga-g][b#]?\s?[|:][-0-9|hpbrx\/\\~^().sv*= ]{4,}$/.test(line); }
+function lyIsTab(line){ return /^\s*[A-Ga-g][b#]?\s?[|:][-0-9|hpbrx\/\\~^().sv*=<> ]{4,}$/.test(line); }
 /* chords-over-words (Ultimate Guitar style) -> inline [C]hords */
 function lyChordLine(line){
   const toks=line.replace(/\[\/?ch\]/g,"").trim().split(/\s+/).filter(Boolean);
@@ -1349,16 +1349,44 @@ function lySetStrum(li){
   else if(at>=0) lines.splice(at,1);
   LY.text=lines.join("\n"); lySave(true); lyDraw();
 }
-function lySongPanel(s,e){
+/* ----- PDFs kept with a song, on this device only (IndexedDB; too big to sync) ----- */
+const PDFS={db:null};
+function pdfDB(){ if(PDFS.db) return PDFS.db; PDFS.db=new Promise((res,rej)=>{ try{ const r=indexedDB.open("fw-pdfs",1); r.onupgradeneeded=()=>r.result.createObjectStore("pdfs"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); return PDFS.db; }
+async function pdfOp(mode, fn){ const db=await pdfDB(); return new Promise((res,rej)=>{ const tx=db.transaction("pdfs",mode), st=tx.objectStore("pdfs"); const r=fn(st); tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error); }); }
+const pdfGet=id=>pdfOp("readonly",st=>st.get(String(id))).catch(()=>null);
+const pdfPut=(id,v)=>pdfOp("readwrite",st=>st.put(v,String(id)));
+const pdfDel=id=>pdfOp("readwrite",st=>st.delete(String(id)));
+function pdfFill(id){
+  pdfGet(id).then(v=>{ document.querySelectorAll(`[data-pdfslot="${id}"]`).forEach(el=>{
+    el.innerHTML = v ? `<button class="btn" data-pdf="open" data-pid="${id}">📄 Open my PDF</button><span class="note" style="align-self:center">${esc(v.name||"PDF")} · ${Math.round((v.size||0)/1024)} KB</span><button class="btn ghost sm" data-pdf="del" data-pid="${id}">Remove PDF</button>`
+      : `<label class="btn">📎 Attach my PDF<input type="file" accept="application/pdf,.pdf" data-pdfin="${id}" hidden></label><span class="note" style="align-self:center">Keep your own sheet music with the song. Saved on this device.</span>`;
+  }); document.querySelectorAll(`[data-pdfbtn="${id}"]`).forEach(b=>b.hidden=!v); });
+}
+document.addEventListener("change", async ev=>{
+  const inp=ev.target.closest("[data-pdfin]"); if(!inp || !inp.files || !inp.files[0]) return;
+  const f=inp.files[0], id=inp.dataset.pdfin;
+  if(!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)){ toast("That isn't a PDF"); return; }
+  try{ await pdfPut(id,{name:f.name,size:f.size,type:"application/pdf",blob:f,added:Date.now()}); toast("PDF saved with this song"); }catch(e){ toast("Couldn't save the PDF on this device"); }
+  pdfFill(id);
+});
+document.addEventListener("click", async ev=>{
+  const b=ev.target.closest("[data-pdf]"); if(!b) return; const id=b.dataset.pid;
+  if(b.dataset.pdf==="open"){ const w=window.open("","_blank"); const v=await pdfGet(id); if(!v){ if(w) w.close(); toast("No PDF saved for this song"); return; }
+    const url=URL.createObjectURL(v.blob); if(w) w.location.href=url; else location.href=url; setTimeout(()=>URL.revokeObjectURL(url),60000); }
+  if(b.dataset.pdf==="del"){ if(!confirm("Remove the PDF from this song on this device?")) return; await pdfDel(id); toast("PDF removed"); pdfFill(id); }
+});
+function lySongPanel(s,e){ setTimeout(()=>pdfFill(s.id),0);
   const d=lyDoc(s);
   if(d && d.text) return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
     ${e.strum?`<p class="note" style="margin:0 0 6px">Strum: <span class="keycap">${esc(e.strum)}</span>${+e.capo?` · Capo ${esc(e.capo)}`:""}</p>`:""}
     <div class="lysheet lyprev">${lyRender(d.text,false,10)}</div>
-    <div class="row" style="margin-top:10px"><button class="btn primary" data-ly="play">▶ Play along with words</button><button class="btn" data-ly="place">Place chords</button><button class="btn ghost" data-ly="text">Edit text</button></div></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn primary" data-ly="play">▶ Play along with words</button><button class="btn" data-ly="place">Place chords</button><button class="btn ghost" data-ly="text">Edit text</button></div>
+    <div class="row" style="margin-top:8px" data-pdfslot="${s.id}"></div></div>`;
   return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
     <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved only on your devices.</p>
     <ol class="note" style="margin:0 0 10px;padding-left:20px"><li>Tap <b>Find the lyrics</b> and copy the words from that page.</li><li>Tap <b>Make a chord sheet</b> and paste them in.</li><li>Tap a chord, then tap the word you change on. Repeat, then tap <b>Done</b>.</li></ol>
     <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn" href="${link("tabs",s)}" target="_blank" rel="noopener">Find tabs</a></div>
+    <div class="row" style="margin-top:8px" data-pdfslot="${s.id}"></div>
     <p class="note" style="margin:8px 0 0"><a href="#guide" data-lyhelp>Full step-by-step guide with pictures</a></p></div>`;
 }
 /* ----- full-screen editor / player ----- */
@@ -1407,14 +1435,14 @@ function lyDraw(){
     const defs={}; lyParse(LY.text).forEach(r=>{ if(r.k==="define"){ const m=r.t.match(/^(\S+)\s+([x0-9]{6})/i); if(m) defs[m[1]]=m[2]; } });
     const used=lyChordsUsed(LY.text); lyParse(LY.text).forEach(r=>{ if(r.k==="bars"||r.k==="chords") r.t.replace(/[|]/g," ").split(/\s+/).forEach(c=>{ if(c && lyIsChord(c) && !used.includes(c)) used.push(c); }); });
     for(let i=used.length-1;i>=0;i--) if(!(defs[used[i]]||chordSVG(used[i]))) used.splice(i,1);
-    h.innerHTML=`${lyHead("", `<button class="btn sm" data-ly="print" aria-label="Print">Print</button><button class="btn sm" data-ly="smaller" aria-label="Smaller text">A−</button><button class="btn sm" data-ly="bigger" aria-label="Bigger text">A+</button>`)}
+    h.innerHTML=`${lyHead("", `<button class="btn sm" data-pdf="open" data-pid="${s.id}" data-pdfbtn="${s.id}" hidden>PDF</button><button class="btn sm" data-ly="print" aria-label="Print">Print</button><button class="btn sm" data-ly="smaller" aria-label="Smaller text">A−</button><button class="btn sm" data-ly="bigger" aria-label="Bigger text">A+</button>`)}
     ${(()=>{ const md=lyMeta(LY.text,e), hasSecStrum=/\{strum\s*:/i.test(LY.text);
       return `<div class="lyinfo"><div class="lymeta"><span>Tuning</span><b>${esc(md.tuning)}</b><span>Capo</span><b>${esc(md.capo)}</b>${md.key?`<span>Key</span><b>${esc(md.key)}</b>`:""}${md.tempo?`<span>Tempo</span><b>${esc(md.tempo)}</b>`:""}</div>
       ${!hasSecStrum && e.strum?`<div><span class="note">Strum</span> <span class="keycap" style="font-size:15px">${esc(e.strum)}</span></div>`:""}
       ${used.length?`<div class="lydiag">${used.map(c=>`<figure><figcaption>${esc(c)}</figcaption>${chordSVG(c,defs[c])}</figure>`).join("")}</div>`:""}</div>`; })()}
     <div class="lybody" id="lyScroll"><div class="lywrap wide"><div class="lysheet play rich" style="font-size:${LY.size}px">${lyRenderRich(LY.text)}</div><div style="height:60vh"></div></div></div>
     <footer class="lyft"><button class="btn primary" data-ly="go" id="lyGo">▶ Auto-scroll</button><button class="btn sm" data-ly="slower">Slower</button><span class="keycap" id="lySpd">${Math.round(LY.speed*100)}%</span><button class="btn sm" data-ly="faster">Faster</button><button class="btn sm ghost" data-ly="top">Top</button></footer>`;
-    lyWake(); document.body.classList.add("lyprint");
+    lyWake(); document.body.classList.add("lyprint"); pdfFill(s.id);
   } else document.body.classList.remove("lyprint");
 }
 function lyDur(){ const d=String(LY.s.d||"").match(/^(\d+):(\d\d)$/); return d? (+d[1]*60 + +d[2]) : 210; }
@@ -2767,7 +2795,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0712";
+const APP_VERSION="2026-12-30.0741";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
