@@ -391,6 +391,9 @@ p.lead{color:var(--muted);max-width:70ch;margin:0 0 14px}
 .lysecbtn{font:inherit;background:none;border:0;padding:2px 4px;margin-left:-4px;border-radius:6px;cursor:pointer;color:inherit;text-align:left}.lysecbtn:hover{background:var(--accent-soft)}
 button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:block}button.lysec span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--accent);margin-left:6px}
 .lytab{font:12px/1.4 var(--f-mono);margin:.2em 0;overflow-x:auto;white-space:pre}
+.lytabblk{position:relative;background:var(--sunk);border-left:3px solid var(--accent);border-radius:8px;padding:8px 10px 8px 12px;margin:.3em 0 .8em;max-width:100%}
+.lytabblk .lytab{margin:0;font-size:max(11px,.62em);line-height:1.3;color:var(--ink)}
+.lytabl{position:absolute;right:8px;top:6px;font:800 9px var(--f-mono);letter-spacing:.1em;color:var(--muted)}
 .lyinfo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--line)}
 .lydiag{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0}.lydiag figure{margin:0;text-align:center;flex:none}.lydiag svg{width:52px;height:64px}.lydiag figcaption{font:700 12px var(--f-mono)}
 @media print{
@@ -409,7 +412,7 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
   body.lyprint .lysheet.rich .lysect.has .lysec i{display:block;flex:1;border-top:1px dashed #999;position:relative;margin-right:-8mm}
   body.lyprint .lysect{break-inside:avoid}body.lyprint .lymeta{border-color:#999}body.lyprint .lybars b{color:#000}body.lyprint .lydiag{border-top:1px solid #ccc;border-bottom:1px solid #ccc;padding:2mm 0;margin-top:2mm}
   body.lyprint .lyseg b{color:#b4530e}body.lyprint .lysec{color:#000;break-after:avoid}
-  body.lyprint .lyline,body.lyprint .lystrum{break-inside:avoid}body.lyprint .lystrum{break-after:avoid}body.lyprint .lynote{background:#f1f1f1;color:#333;column-span:all}body.lyprint .lytab{font-size:7.5pt;white-space:pre;overflow:visible;break-inside:avoid}
+  body.lyprint .lyline,body.lyprint .lystrum{break-inside:avoid}body.lyprint .lystrum{break-after:avoid}body.lyprint .lynote{background:#f1f1f1;color:#333;column-span:all}body.lyprint .lytab{font-size:7.5pt;white-space:pre;overflow:visible;break-inside:avoid}body.lyprint .lytabblk{background:none;border-left:2px solid #999;break-inside:avoid;padding:1mm 2mm}
 }
 .lywrap.wide{max-width:1000px}
 .lymono{display:none;margin:0 0 .3em;font:.86em/1.3 var(--f-mono);white-space:pre;overflow-x:auto}.lymono b{color:var(--accent);font-weight:700}
@@ -1256,7 +1259,8 @@ function lyRenderRich(text){
     cur.rows.push([r,li]);
   });
   const body=rs=>{ while(rs.length && rs[0][0].k==="gap") rs.shift(); while(rs.length && rs[rs.length-1][0].k==="gap") rs.pop();
-    return rs.map(([r,li])=> r.k==="bars" ? lyBarsHTML(r.t) : r.k==="gap" ? '<div class="lygap"></div>' : r.k==="line" ? `<div class="lyflow">${lyRender(lyLineText(r),false)}</div>${lyMonoHTML(r)}` : lyRender(lyLineText(r),false)).join(""); };
+    rs=rs.reduce((a,x)=>{ const last=a[a.length-1]; if(x[0].k==="tab" && last && last[0].k==="tabs"){ last[0].t.push(x[0].t); return a; } if(x[0].k==="tab"){ a.push([{k:"tabs",t:[x[0].t]},x[1]]); return a; } a.push(x); return a; },[]);
+    return rs.map(([r,li])=> r.k==="tabs" ? lyTabBlock(r.t) : r.k==="bars" ? lyBarsHTML(r.t) : r.k==="gap" ? '<div class="lygap"></div>' : r.k==="line" ? `<div class="lyflow">${lyRender(lyLineText(r),false)}</div>${lyMonoHTML(r)}` : lyRender(lyLineText(r),false)).join(""); };
   return secs.filter(x=>x.head||x.rows.some(r=>r[0].k!=="gap")||x.strum.length).map(x=>{
     const aside = x.strum.length || x.chords.length;
     return `<section class="lysect ${aside?"has":""}">${x.head?`<div class="lysec"><span>${esc(x.head)}</span>${aside?"<i></i>":""}</div>`:""}
@@ -1275,9 +1279,11 @@ function lyLineText(r){
   if(r.k==="note") return `{note: ${r.t}}`; if(r.k==="tab") return r.t;
   if(r.k==="line") return lyJoin(r.w); return "";
 }
+function lyTabBlock(lines){ return `<div class="lytabblk"><span class="lytabl">TAB</span><pre class="lytab">${esc(lines.join("\n"))}</pre></div>`; }
 function lyRender(text, edit, limit){
   let rows=lyParse(text); if(limit) rows=rows.slice(0,limit);
   return rows.map((r,li)=>{
+    if(r.k==="tab"){ if(rows[li-1] && rows[li-1].k==="tab") return ""; const run=[]; for(let j=li;j<rows.length && rows[j].k==="tab";j++) run.push(rows[j].t); return lyTabBlock(run); }
     if(r.k==="gap") return `<div class="lygap"></div>`;
     if(r.k==="sec") return edit ? `<button type="button" class="lysec lysecbtn" data-lysec="${li}" title="Set this section's strum pattern">${esc(r.t)} <span>＋ strum</span></button>` : `<div class="lysec">${esc(r.t)}</div>`;
     if(r.k==="strum") return edit ? `<button type="button" class="lystrum lysecbtn" data-lystr="${li}"><span class="note">Strum</span> <span class="keycap">${esc(r.t)}</span> <span class="note">change</span></button>` : `<div class="lystrum"><span class="note">Strum</span> <span class="keycap">${esc(r.t)}</span></div>`;
@@ -1351,7 +1357,7 @@ function lySongPanel(s,e){
   return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
     <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved only on your devices.</p>
     <ol class="note" style="margin:0 0 10px;padding-left:20px"><li>Tap <b>Find the lyrics</b> and copy the words from that page.</li><li>Tap <b>Make a chord sheet</b> and paste them in.</li><li>Tap a chord, then tap the word you change on. Repeat, then tap <b>Done</b>.</li></ol>
-    <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a></div>
+    <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn" href="${link("tabs",s)}" target="_blank" rel="noopener">Find tabs</a></div>
     <p class="note" style="margin:8px 0 0"><a href="#guide" data-lyhelp>Full step-by-step guide with pictures</a></p></div>`;
 }
 /* ----- full-screen editor / player ----- */
@@ -1376,10 +1382,10 @@ function lyDraw(){
   if(LY.mode==="text" || LY.mode==="new"){
     h.innerHTML=`${lyHead("", `<button class="btn primary sm" data-ly="totap">Next: place chords →</button>`)}
     <div class="lybody"><div class="lywrap">
-      <p class="note" style="margin:0 0 8px">${LY.mode==="new"?"<b>Step 1.</b> Paste the lyrics here. ":""}Lyrics on their own are fine: you'll tap words to add chords next. If you paste chords and words together (chords on the line above the words, like on Ultimate Guitar), they'll line up automatically. Lines like <span class="keycap">[Chorus]</span> become section headings.</p>
+      <p class="note" style="margin:0 0 8px">${LY.mode==="new"?"<b>Step 1.</b> Paste the lyrics here. ":""}Lyrics on their own are fine: you'll tap words to add chords next. If you paste chords and words together (chords on the line above the words, like on Ultimate Guitar), they'll line up automatically. Lines like <span class="keycap">[Chorus]</span> become section headings, and guitar tab (lines starting e|, B|, G| and so on) shows as a tab box.</p>
       ${lyMapFor(s)?`<p class="note" style="margin:0 0 8px;color:var(--good);font-weight:600">✓ Fretwise has a chord map for this song. Paste just the words and the chords, section headings and strum patterns go in for you.</p>`:""}
       <textarea id="lyTxt" rows="18" style="width:100%;font-size:15px;line-height:1.5" placeholder="[Verse 1]&#10;Paste the words here…">${esc(LY.text)}</textarea>
-      <div class="row" style="margin-top:8px"><a class="btn sm" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn sm" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn sm ghost" href="#guide" data-lyhelp>How it works</a>${LY.text?`<button class="btn sm ghost" data-ly="wipe">Delete this sheet</button>`:""}</div>
+      <div class="row" style="margin-top:8px"><a class="btn sm" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn sm" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn sm" href="${link("tabs",s)}" target="_blank" rel="noopener">Find tabs</a><a class="btn sm ghost" href="#guide" data-lyhelp>How it works</a>${LY.text?`<button class="btn sm ghost" data-ly="wipe">Delete this sheet</button>`:""}</div>
     </div></div>`;
     const ta=document.getElementById("lyTxt"); if(!LY.text) setTimeout(()=>ta.focus(),60);
     return;
@@ -2733,6 +2739,7 @@ const GUIDE=[
    ["Paste them in","Come back to Fretwise, hold in the big box and tap Paste, then tap Next: place chords. Chords that were above the words are lined up for you."],
    ["Tap the chord changes","Pick a chord from the buttons at the top, then tap the word where you change to it. Tap the word again to clear it. Undo takes back the last tap, and + Other adds any chord, like Cadd9."],
    ["Play from it","Tap Done. You get big words with the chords on top, the strum pattern, capo and chord shapes. Tap Auto-scroll and play. Slower and Faster set the pace, A− and A+ the text size."],
+   ["Add tab","Paste guitar tab into the sheet where it's played, under a heading like [Intro] or [Riff]. Tab lines start with the string names (e|, B|, G|, D|, A|, E|) and show together as a tab box. Find tabs opens Songsterr for the song."],
    ["Change it later","Place chords and Edit text are under the song's sheet. Your sheets are saved on your devices and sync to the others, and Show → My lyric sheets in the Library lists them."]],go:["#library","Open the Library"]},
  {id:"help",t:"If something isn't working",steps:[
    ["It doesn't hear me","Allow the microphone (Settings → Apps → Safari → Microphone). Put the phone near the soundhole, play in a quiet room, and close Fretwise fully before trying again."],
@@ -2757,7 +2764,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0640";
+const APP_VERSION="2026-12-30.0658";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
