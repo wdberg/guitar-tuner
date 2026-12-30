@@ -1929,7 +1929,9 @@ function sheetMark(){
   if(st.line && st.line.li!=null) root.querySelectorAll(`[data-li="${st.line.li}"]`).forEach(e=>{ els.push(e);
     if(st.hl>=0){ const flow=e.classList.contains("lyflow") ? [...e.querySelectorAll(".lyseg b")].filter(b=>b.textContent.trim() && b.textContent!=="\u200b") : [...e.querySelectorAll(".mc")]; if(flow[st.hl]) flow[st.hl].classList.add("lynow"); } });
   els.forEach(e=>e.classList.add("lycur"));
-  const vis=els.find(e=>e.offsetParent), sc=document.getElementById("lyScroll");
+  // when a bar has tab, follow the tab (that's what you're playing); the words stay lit without pulling the page back up
+  const tabEl=st.tabLi!=null ? els.find(e=>e.classList.contains("lytabblk") && e.offsetParent) : null;
+  const vis=tabEl || els.find(e=>e.offsetParent), sc=document.getElementById("lyScroll");
   if(vis && sc){ const r=vis.getBoundingClientRect(), sr=sc.getBoundingClientRect(); if(r.top<sr.top+sr.height*0.15 || r.bottom>sr.top+sr.height*0.6) sc.scrollTo({top:sc.scrollTop+(r.top-sr.top)-sr.height*0.28,behavior:"smooth"}); }
 }
 function sheetPrep(){ const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
@@ -3378,7 +3380,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1115";
+const APP_VERSION="2026-12-30.1141";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
