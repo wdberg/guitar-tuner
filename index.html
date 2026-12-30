@@ -448,6 +448,13 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 .stg-tab{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:flex-start}.stg-tab pre{margin:0;font:clamp(14px,3.6vw,22px)/1.3 var(--f-mono);background:var(--sunk);border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px;text-align:left}.stg-tab pre.nx{opacity:.4;border-left-color:var(--line);font-size:clamp(11px,2.6vw,15px)}
 .stg-strum{display:flex;flex-wrap:wrap;justify-content:center;font-family:var(--f-mono);gap:2px}.stg-strum .c{display:inline-flex;flex-direction:column;align-items:center;min-width:1.6em;padding:2px 3px;border-radius:6px}.stg-strum .c b{font-size:24px;line-height:1.1}.stg-strum .c small{font-size:11px;color:var(--muted)}.stg-strum .c.rest b{color:var(--muted)}.stg-strum .c.on{background:var(--accent);color:#fff}.stg-strum .c.on small{color:#fff}
 .stg-strum.txt{font-size:14px;color:var(--muted)}
+.lysb{margin:8px 14px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.sb-rh{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.sb-rh .lychip{font:600 12px var(--f-body);min-width:0;white-space:nowrap}
+.sb-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px}
+.sb-c{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:34px;padding:6px 4px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-family:var(--f-mono)}
+.sb-c b{font-size:22px;line-height:1;height:24px;color:var(--accent)}.sb-c.rest b{color:var(--muted)}.sb-c small{font-size:12px;color:var(--muted)}.sb-c.beat small{color:var(--ink);font-weight:700}
+.sb-sep{width:2px;background:var(--line);margin:0 4px;align-self:stretch}
+.sb-pre{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .stg-strumbar{display:flex;justify-content:center;align-items:center;gap:12px;padding:4px 10px 0;flex-wrap:wrap}
 .stg-pick{margin:6px 12px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:46vh;overflow:auto}
 .stg-choices{display:flex;flex-direction:column;gap:6px}.stg-choices .btn{justify-content:flex-start;text-align:left}
@@ -1372,15 +1379,15 @@ function lyApplyMap(text, m){
   return out.join("\n").replace(/\n{3,}/g,"\n\n").trim();
 }
 function lySetStrum(li){
-  const lines=LY.text.split("\n"), rows=lyParse(LY.text), r=rows[li]; if(!r) return;
-  const isStrum=r.k==="strum", cur=isStrum?r.t:((rows[li+1]&&rows[li+1].k==="strum")?rows[li+1].t:"");
-  const v=prompt("Strum pattern for this section (D = down, U = up, - = miss a beat). Leave empty to remove.", cur || eff(LY.s).strum || "D - D U - U D U");
-  if(v===null) return;
-  LY.undo.push(LY.text);
-  const at = isStrum ? li : (rows[li+1]&&rows[li+1].k==="strum" ? li+1 : -1);
-  if(v.trim()){ if(at>=0) lines[at]=`{strum: ${v.trim()}}`; else lines.splice(li+1,0,`{strum: ${v.trim()}}`); }
-  else if(at>=0) lines.splice(at,1);
-  LY.text=lines.join("\n"); lySave(true); lyDraw();
+  const rows=lyParse(LY.text); let h=li; while(h>=0 && rows[h].k!=="sec") h--;   // the section heading this belongs to
+  let cur="", cnt=""; for(let j=h+1;j<rows.length && rows[j].k!=="sec";j++){ if(rows[j].k==="strum" && !cur) cur=rows[j].t; if(rows[j].k==="count" && !cnt) cnt=rows[j].t; if(!["strum","count","chords","note"].includes(rows[j].k)) break; }
+  let host=document.getElementById("lySB"); if(!host){ host=document.createElement("div"); host.id="lySB"; host.className="lysb"; document.querySelector("#lyx .lypal")?.after(host); }
+  const write=(pat,count)=>{ const lines=LY.text.split("\n"); LY.undo.push(LY.text);
+    let j=h+1; while(j<lines.length && /^\s*\{(chords|strum|count)\s*:/i.test(lines[j])){ if(/^\s*\{(strum|count)\s*:/i.test(lines[j])){ lines.splice(j,1); continue; } j++; }
+    if(pat) lines.splice(h<0?0:j,0,`{strum: ${pat}}`,`{count: ${count}}`);
+    LY.text=lines.join("\n"); lySave(true); lyDraw(); toast(pat?"Strum saved":"Strum removed"); };
+  sbOpen(host, cur || eff(LY.s).strum, cnt, (p,c)=>write(p,c), `<p class="note" style="margin:6px 0 0">For <b>${esc(h>=0?rows[h].t:"the whole song")}</b></p>`, cur?()=>write("",""):null);
+  host.scrollIntoView({block:"nearest"});
 }
 /* Turns the text of a chord-sheet PDF into a Fretwise sheet. Runs on the person's device; nothing is stored or sent. */
 function fwPdfParse(pages, opts){
@@ -1735,25 +1742,71 @@ function stgRender(){
   STG.sc=sc;
 }
 
+
+/* ----- strum builder: tap the boxes above the count to set down / up / muted / rest ----- */
+const RHYTHMS=[
+  {id:"4e",name:"4/4 · eighths",count:"1+2+3+4+",pre:["D-D-D-D-","D-DU-UDU","D-DUDUDU","DUDUDUDU","D-xU-UxU","D---D---"]},
+  {id:"4s",name:"4/4 · sixteenths",count:"1e+a2e+a3e+a4e+a",pre:["D---D---D---D---","D-DUD-DUD-DUD-DU","D-D-DUDU-UDUD-D-","DUDUDUDUDUDUDUDU"]},
+  {id:"3e",name:"3/4 · eighths",count:"1+2+3+",pre:["D-D-D-","D-DUDU","D--UDU"]},
+  {id:"68",name:"6/8",count:"123456",pre:["D--D--","D--UDU","DUDDUD"]},
+  {id:"4e2",name:"4/4 · two bars",count:"1+2+3+4+|1+2+3+4+",pre:["D-DU-UDU|D-DU-UDU","D-D-D-D-|D-DUDUDU","D-DU-UDU|D-DUDUDU"]}];
+const SB={cells:[],rh:null,onSave:null,host:null,extra:""};
+function sbGuess(pat,count){
+  const cnt=String(count||"").replace(/\s/g,""), p=String(pat||"").replace(/\s*\([^)]*\)\s*$/,"").replace(/\s+/g,"");
+  let rh=RHYTHMS.find(r=>r.count.replace(/\|/g,"")===cnt.replace(/\|/g,"") && cnt);
+  const n=p.replace(/\|/g,"").length;
+  if(!rh) rh = n===16 ? (p.includes("|")?RHYTHMS[4]:RHYTHMS[1]) : n===6 ? (LPA.bpb===6?RHYTHMS[3]:RHYTHMS[2]) : n===12 ? RHYTHMS[3] : RHYTHMS[0];
+  return rh;
+}
+function sbLoad(pat){ const n=SB.rh.count.replace(/\|/g,"").length; const p=String(pat||"").replace(/\s*\([^)]*\)\s*$/,"").replace(/[\s|]/g,"").toUpperCase();
+  SB.cells=Array.from({length:n},(_,i)=>{ const c=p[i]||"-"; return /[DUX]/.test(c)?c:"-"; }); }
+function sbPattern(){ const cnt=SB.rh.count; let k=0, out=""; for(const ch of cnt){ if(ch==="|"){ out+="|"; continue; } out+=SB.cells[k++]==="X"?"x":SB.cells[k-1]; } return out; }
+function sbRender(){
+  const el=SB.host; if(!el) return; const cnt=SB.rh.count; let k=0;
+  const grid=[...cnt].map(ch=>{ if(ch==="|") return '<span class="sb-sep"></span>'; const i=k++, v=SB.cells[i];
+    return `<button type="button" class="sb-c ${v==="-"?"rest":""} ${/\d/.test(ch)?"beat":""}" data-sbc="${i}" aria-label="Count ${esc(ch)}"><b>${v==="D"?"↓":v==="U"?"↑":v==="X"?"x":"·"}</b><small>${esc(ch)}</small></button>`; }).join("");
+  el.innerHTML=`<div class="sb">
+    <div class="sb-rh">${RHYTHMS.map(r=>`<button type="button" class="lychip ${r===SB.rh?"on":""}" data-sbrh="${r.id}">${esc(r.name)}</button>`).join("")}</div>
+    <div class="sb-grid">${grid}</div>
+    <p class="note" style="margin:4px 0 8px">Tap a box to change it: ↓ down → ↑ up → x muted → · rest.</p>
+    <div class="sb-pre"><span class="note">Start from:</span>${SB.rh.pre.map(p=>`<button type="button" class="btn sm" data-sbpre="${p}"><span class="keycap">${p}</span></button>`).join("")}</div>
+    ${SB.extra}
+    <div class="row" style="margin-top:8px"><button type="button" class="btn primary" data-sbsave>Use this strum</button>${SB.onRemove?'<button type="button" class="btn ghost" data-sbdel>Remove strum</button>':""}<button type="button" class="btn ghost" data-sbcancel>Cancel</button></div></div>`;
+}
+function sbOpen(host, pat, count, onSave, extra, onRemove){ SB.host=host; SB.onSave=onSave; SB.extra=extra||""; SB.onRemove=onRemove||null; SB.rh=sbGuess(pat,count); sbLoad(pat||SB.rh.pre[1]||SB.rh.pre[0]); sbRender(); host.hidden=false; }
+document.addEventListener("click", ev=>{
+  const c=ev.target.closest("[data-sbc]"); if(c){ const i=+c.dataset.sbc, order=["-","D","U","X"]; SB.cells[i]=order[(order.indexOf(SB.cells[i])+1)%4]; sbRender(); return; }
+  const r=ev.target.closest("[data-sbrh]"); if(r){ const old=sbPattern(); SB.rh=RHYTHMS.find(x=>x.id===r.dataset.sbrh); sbLoad(SB.rh.pre.find(p=>p.replace(/\|/g,"").length===SB.rh.count.replace(/\|/g,"").length) ? (old.replace(/\|/g,"").length===SB.rh.count.replace(/\|/g,"").length?old:SB.rh.pre[0]) : SB.rh.pre[0]); sbRender(); return; }
+  const pr=ev.target.closest("[data-sbpre]"); if(pr){ sbLoad(pr.dataset.sbpre); sbRender(); return; }
+  if(ev.target.closest("[data-sbsave]")){ if(!SB.cells.some(x=>x!=="-")){ toast("Add at least one strum"); return; } const f=SB.onSave, host=SB.host; const pat=sbPattern(), cnt=SB.rh.count; f && f(pat,cnt); host.hidden=true; host.innerHTML=""; return; }
+  if(ev.target.closest("[data-sbdel]")){ const f=SB.onRemove; SB.host.hidden=true; SB.host.innerHTML=""; f && f(); return; }
+  if(ev.target.closest("[data-sbcancel]")){ SB.host.hidden=true; SB.host.innerHTML=""; return; }
+});
+
 /* strum picker + heard strums */
 const STRUM_CHOICES=[["D-D-D-D-","Down on every beat"],["D-DU-UDU","Pop / folk (most common)"],["D-DUDUDU","Driving"],["DUDUDUDU","Steady 8ths"],["D--UDU","6/8 sway"],["D-DUDU","Waltz (3/4)"],["D---D---","Slow, two per bar"],["D-xU-UxU","With muted chucks (x)"]];
 function stgPickOpen(){
-  const el=document.getElementById("stgPick"); if(!el) return; if(!el.hidden){ el.hidden=true; return; }
+  const el=document.getElementById("stgPick"); if(!el) return; if(!el.hidden){ el.hidden=true; el.innerHTML=""; return; }
+  const st0=STG.steps[STG.i]||{};
+  sbOpen(el, st0.strum, st0.count, (pat,cnt)=>stgSetPattern(pat,(document.getElementById("stgPatAll")||{}).checked,cnt),
+    `<p class="note" style="margin:6px 0 0">For <b>${esc(st0.sec||"this song")}</b></p><label class="lypa-tog" style="margin-top:4px"><input type="checkbox" id="stgPatAll"> Use for the whole song</label>`);
+  return;
   const st=STG.steps[STG.i]||{}; el.innerHTML=`<p class="note" style="margin:0 0 6px">Strum for <b>${esc(st.sec||"this song")}</b>. D = down, U = up, - = miss a beat, x = muted chuck.</p>
     <div class="stg-choices">${STRUM_CHOICES.map(([p,n])=>`<button class="btn sm ${st.strum===p?"primary":""}" data-stgpat="${p}"><span class="keycap">${p}</span> ${esc(n)}</button>`).join("")}</div>
     <div class="row" style="margin-top:6px"><input id="stgPatIn" placeholder="Your own, e.g. D-DU-UDU" style="flex:1;font-family:var(--f-mono)" value="${esc(st.strum||"")}"><button class="btn sm primary" data-stgpat="__own">Use</button></div>
     <label class="lypa-tog" style="margin-top:6px"><input type="checkbox" id="stgPatAll"> Use for the whole song</label>`;
   el.hidden=false;
 }
-function stgSetPattern(pat, all){
+function stgSetPattern(pat, all, count){
   pat=String(pat||"").trim(); if(!pat || !/^[DUdux\-|. ]+$/.test(pat)){ toast("Use D, U, - and x, like D-DU-UDU"); return; }
   const lines=LY.text.split("\n"); const st=STG.steps[STG.i]||{};
   const isSec=l=>!!lySection(l), isStrum=l=>/^\s*\{strum\s*:/i.test(l), isCount=l=>/^\s*\{count\s*:/i.test(l);
-  const setAfter=(idx)=>{ let j=idx+1; while(j<lines.length && /^\s*\{(chords|strum|count)\s*:/i.test(lines[j])){ if(isStrum(lines[j])||isCount(lines[j])){ lines.splice(j,1); continue; } j++; } lines.splice(j,0,`{strum: ${pat}}`); };
-  if(all){ for(let i=lines.length-1;i>=0;i--) if(isSec(lines[i])) setAfter(i); if(!lines.some(isSec)){ lines.unshift(`{strum: ${pat}}`); } }
-  else { let idx=-1; lines.forEach((l,i)=>{ if(isSec(l) && lySection(l)===st.sec && idx<0) idx=i; }); if(idx>=0) setAfter(idx); else lines.unshift(`{strum: ${pat}}`); }
+  const setAfter=(idx)=>{ let j=idx+1; while(j<lines.length && /^\s*\{(chords|strum|count)\s*:/i.test(lines[j])){ if(isStrum(lines[j])||isCount(lines[j])){ lines.splice(j,1); continue; } j++; } lines.splice(j,0,`{strum: ${pat}}`, ...(count?[`{count: ${count}}`]:[])); };
+  const top=()=>{ for(let i=lines.length-1;i>=0;i--) if(isStrum(lines[i])||isCount(lines[i])){ let k=i; while(k>=0 && !isSec(lines[k])) k--; if(k<0) lines.splice(i,1); } lines.unshift(`{strum: ${pat}}`, ...(count?[`{count: ${count}}`]:[])); };
+  if(all){ for(let i=lines.length-1;i>=0;i--) if(isSec(lines[i])) setAfter(i); if(!lines.some(isSec)) top(); }
+  else { let idx=-1; lines.forEach((l,i)=>{ if(isSec(l) && lySection(l)===st.sec && idx<0) idx=i; }); if(idx>=0) setAfter(idx); else top(); }
   LY.text=lines.join("\n"); save("ly_"+LY.s.id,{text:LY.text});
-  const keep=STG.i, was=STG.on; if(was) stgStop(); STG.steps=stgBuild(); STG.i=Math.min(keep,STG.steps.length-1); stgRender(); document.getElementById("stgPick").hidden=true; toast(all?"Strum set for the whole song":"Strum set for "+(st.sec||"this section")); if(was) stgStart();
+  const keep=STG.i, was=STG.on; if(was) stgStop(); STG.steps=stgBuild(); STG.i=Math.min(keep,STG.steps.length-1); stgRender(); toast(all?"Strum set for the whole song":"Strum set for "+(st.sec||"this section")); if(was) stgStart();
 }
 document.addEventListener("click", ev=>{ const b=ev.target.closest("[data-stgpat]"); if(!b) return; const v=b.dataset.stgpat==="__own"?(document.getElementById("stgPatIn")||{}).value:b.dataset.stgpat; stgSetPattern(v, (document.getElementById("stgPatAll")||{}).checked); });
 const OPEN_HZ=[82.41,110,146.83,196,246.94,329.63];
@@ -3224,7 +3277,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1035";
+const APP_VERSION="2026-12-30.1039";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
