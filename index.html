@@ -1374,6 +1374,110 @@ function lySetStrum(li){
   else if(at>=0) lines.splice(at,1);
   LY.text=lines.join("\n"); lySave(true); lyDraw();
 }
+/* Turns the text of a chord-sheet PDF into a Fretwise sheet. Runs on the person's device; nothing is stored or sent. */
+function fwPdfParse(pages, opts){
+  opts=opts||{};
+  const SEC=/^(INTRO|VERSE|PRE-?CHORUS|CHORUS|BRIDGE|OUTRO|SOLO|INSTRUMENTAL|INTERLUDE|BREAKDOWN|TAG|ENDING|CODA|RIFF|HOOK|REFRAIN|MIDDLE ?8|INTRO\/VERSE)\b[\w\s\/&()-]*$/i;
+  const FOOT=/©|copyright|authori[sz]ed for use|all rights reserved|^\d+\s*\/\s*\d+$|publishing|music inc|music limited|this arrangement|^page \d+/i;
+  const META=/^(TUNING|CAPO|KEY|TEMPO)$/i;
+  const meta={}; const secs=[]; const panels=[]; let imageOnly=0;
+  const titleCase=s=>s.toLowerCase().replace(/(^|[\s\/-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/^Prechorus/,"Pre-chorus").replace(/^Pre-Chorus/,"Pre-chorus");
+  pages.forEach((pg,pi)=>{
+    const it=pg.items.filter(t=>t.s.trim()).map(t=>({...t,s:t.s.replace(/\s+$/,"")}));
+    // meta block
+    it.filter(t=>META.test(t.s.trim())).forEach(lab=>{ const v=it.filter(t=>t!==lab && Math.abs(t.y-lab.y)<2 && t.x>lab.x+2 && !META.test(t.s.trim())).sort((a,b)=>a.x-b.x)[0]; if(v){ meta[lab.s.trim().toLowerCase()]=v.s.trim(); v._skip=true; } lab._skip=true; });
+    const maxH=Math.max(...it.map(t=>t.h)); it.forEach(t=>{ if(t.h>=Math.max(14,maxH*0.9) && t.y>pg.h*0.75) t._skip=true; });
+    const metaYs=it.filter(t=>t._skip).map(t=>t.y); const headTop=metaYs.length?Math.min(...metaYs)-4:pg.h-40;
+    // first section heading y: anything above it on page 1 that isn't music is header
+    it.forEach(t=>{ const v=t.s.trim(); if(FOOT.test(v) || t.y<36 || /^\(?\d{1,2}\)?$/.test(v) || /^=\s*\d+$/.test(v) || /^(standard tuning|let ring|p\.?m\.?|h|p|full|1\/2)$/i.test(v)) t._skip=true; });
+    const heads=it.filter(t=>!t._skip && SEC.test(t.s.trim()) && t.h>=8 && /[A-Z]/.test(t.s) && t.s===t.s.toUpperCase());
+    const firstHead=heads.length?Math.max(...heads.map(h=>h.y)):null;
+    it.forEach(t=>{ if(!t._skip && t.y>headTop-2 && metaYs.length) t._skip=true; });
+    if(pi===0 && firstHead!=null) it.forEach(t=>{ if(t.y>firstHead+2 && !heads.includes(t)) t._skip=true; });
+    // right-hand panel column
+    const pmark=it.filter(t=>!t._skip && /\bCHORDS\b|^STRUMMING/i.test(t.s.trim()) && t.x>pg.w*0.4);
+    const splitX=pmark.length?Math.min(...pmark.map(t=>t.x))-3:Infinity;
+    const L=it.filter(t=>!t._skip && t.x<splitX), R=it.filter(t=>!t._skip && t.x>=splitX);
+    const lines=arr=>{ const out=[]; arr.slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(t=>{ const ln=out.find(l=>Math.abs(l.y-t.y)<1.6); if(ln) ln.items.push(t); else out.push({y:t.y,items:[t]}); }); out.forEach(l=>l.items.sort((a,b)=>a.x-b.x)); return out.sort((a,b)=>b.y-a.y); };
+    const cw=(()=>{ const ws=L.filter(t=>t.s.length>=4).map(t=>t.w/t.s.length).sort((a,b)=>a-b); return ws.length?ws[Math.floor(ws.length/2)]:5; })();
+    const x0=L.length?Math.min(...L.map(t=>t.x)):0;
+    const joinLine=(l,mono)=>{ let s=""; l.items.forEach(t=>{ if(mono){ const col=Math.max(0,Math.round((t.x-x0)/cw)); if(s.length && col<=s.length) s+=(s.endsWith(" ")?"":" "); else s=s.padEnd(col," "); s+=t.s; } else { const prev=l._last; if(prev && t.x-(prev.x+prev.w)>cw*0.6) s+=" "; s+=t.s; l._last=t; } }); return s.replace(/\s+$/,""); };
+    if(L.length<8 && pg.items.length<40) imageOnly++;
+    let cur=secs[secs.length-1];
+    lines(L).forEach(l=>{
+      const txt=joinLine(l,false).trim();
+      const isHead=l.items.length<=3 && SEC.test(txt) && txt===txt.toUpperCase() && l.items[0].h>=Math.max(9,cw*1.6);
+      if(isHead){ cur={name:titleCase(txt),page:pi,y:l.y,lines:[],panel:null}; secs.push(cur); return; }
+      if(!cur){ cur={name:"",page:pi,y:l.y,lines:[],panel:null}; secs.push(cur); }
+      cur.lines.push(joinLine(l,true));
+    });
+    // panels
+    let P=null, S=null;
+    lines(R).forEach(l=>{
+      const txt=joinLine(l,false).trim();
+      if(S && /HIGHLIGHTED|^MUTE\b|^CHANGE\b/i.test(txt)){ S.note=txt.trim(); return; }
+      if(/\bCHORDS\b/i.test(txt) && !/^\|/.test(txt) && !/HIGHLIGHTED|^CHANGE\b/i.test(txt)){ P={title:txt.replace(/(\s*CHORDS)+\s*$/i,"").trim(),page:pi,y:l.y,bars:[],strums:[]}; panels.push(P); S=null; return; }
+      if(!P) return;
+      if(/^STRUMMING PATTERN/i.test(txt)){ S={label:(txt.match(/\(([^)]*)\)/)||[])[1]||"",pat:"",count:"",note:""}; P.strums.push(S); return; }
+      if(/^\|/.test(txt)){ P.bars.push(txt.replace(/\s*\|\s*/g," | ").replace(/\s+/g," ").trim()); return; }
+      const nospace=txt.replace(/\s+/g,"");
+      if(S && !S.pat && /^[DUdu\-x|.]{3,}$/.test(nospace) && /[DU]/i.test(nospace)){ S.pat=nospace.replace(/^\.+/,""); return; }
+      if(S && S.pat && !S.count && /^[1-9+&|]{3,}$/.test(nospace)){ S.count=txt.trim(); return; }
+      if(S && /HIGHLIGHTED/i.test(txt)){ S.note=txt.trim(); return; }
+    });
+  });
+  // attach panels to sections
+  const base=n=>n.toUpperCase().replace(/\s*\d+.*$/,"").replace(/-/g,"").trim();
+  panels.sort((a,b)=>(a.title?0:1)-(b.title?0:1));
+  panels.forEach(p=>{
+    if(!p.bars.length && !p.strums.length) return;
+    if(!p.title && panels.some(q=>q!==p && q.title && q.bars.join()===p.bars.join())) return;
+    const names=p.title.split("/").map(s=>s.trim().toUpperCase()).filter(Boolean);
+    let target=secs.find(s=>!s.panel && names.includes(s.name.toUpperCase()));
+    if(!target){ const near=secs.filter(s=>s.page===p.page && !s.panel).sort((a,b)=>Math.abs(a.y-p.y)-Math.abs(b.y-p.y))[0]; if(near && Math.abs(near.y-p.y)<80) target=near; }
+    if(target) target.panel=p; p.names=names;
+  });
+  secs.forEach(s=>{ if(s.panel) return; const p=panels.find(p=>p.names && p.names.some(n=>base(n)===base(s.name) && !/\d/.test(n))); if(p) s.panel=p; });
+  // write out
+  const out=[];
+  if(meta.tuning) out.push(`{tuning: ${titleCase(meta.tuning)}}`);
+  if(meta.capo) out.push(`{capo: ${/^no/i.test(meta.capo)?"None":titleCase(meta.capo)}}`);
+  if(meta.key) out.push(`{key: ${meta.key.replace(/\bMAJOR\b/i,"major").replace(/\bMINOR\b/i,"minor")}}`);
+  if(meta.tempo) out.push(`{tempo: ${meta.tempo.replace(/BPM/i," bpm ").replace(/\s+/g," ").trim()}}`);
+  if(imageOnly) out.push(`{note: Some of this PDF is drawn as pictures (such as notation or tab), which can't be copied. Open the PDF for those parts.}`);
+  secs.forEach(s=>{
+    const body=s.lines.slice(); while(body.length && !body[0].trim()) body.shift();
+    if(!s.name && !body.some(l=>l.trim())) return;
+    out.push("");
+    if(s.name) out.push(`[${s.name}]`);
+    if(s.panel){ s.panel.bars.forEach(b=>out.push(`{chords: ${b}}`));
+      s.panel.strums.forEach(st=>{ if(!st.pat) return; const tail=[st.label?st.label.replace(/\bTO\b/g,"to").replace(/\bSECOND BAR OF\b/i,"second bar of").replace(/^\(?/,""):"", st.note?(/MUTE/i.test(st.note)?"mute the highlighted strums in your PDF":"change chord on the highlighted strum in your PDF"):""].filter(Boolean).join(": ");
+        out.push(`{strum: ${st.pat}${tail?` (${tail})`:""}}`); if(st.count) out.push(`{count: ${st.count}}`); }); }
+    body.forEach(l=>out.push(l));
+  });
+  return out.join("\n").replace(/\n{3,}/g,"\n\n").trim()+"\n";
+}
+
+
+let PDFJS=null;
+async function pdfLib(){ if(PDFJS) return PDFJS; const m=await import("./vendor/pdfjs/pdf.min.mjs"); m.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdfjs/pdf.worker.min.mjs",location.href).href; PDFJS=m; return m; }
+async function pdfToSheet(blob){
+  const lib=await pdfLib(); const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),verbosity:0}).promise; const pages=[];
+  for(let i=1;i<=doc.numPages;i++){ const pg=await doc.getPage(i), vp=pg.getViewport({scale:1}), tc=await pg.getTextContent();
+    pages.push({w:vp.width,h:vp.height,items:tc.items.filter(t=>"str" in t).map(t=>({s:t.str,x:t.transform[4],y:t.transform[5],w:t.width,h:t.height||Math.abs(t.transform[3])}))}); }
+  return fwPdfParse(pages);
+}
+async function lyImportPdf(blob, name){
+  const ta=document.getElementById("lyTxt"), st=document.getElementById("lyImpMsg"); if(st) st.textContent="Reading your PDF…";
+  try{ const txt=await pdfToSheet(blob); const secs=(txt.match(/^\[/gm)||[]).length, words=txt.split("\n").filter(l=>l.trim() && !/^[\[{|]/.test(l)).length;
+    if(!secs && words<3){ if(st) st.textContent="I couldn't find any chords or words in that PDF. If it's a scan or the music is drawn as pictures, it can't be read. Send it to Claude to convert instead."; return; }
+    if(ta){ ta.value=txt; LY.text=txt; } try{ await pdfPut(LY.s.id,{name:name||"sheet.pdf",size:blob.size,type:"application/pdf",blob,added:Date.now()}); }catch(e){}
+    if(st) st.textContent=`Imported ${secs} section${secs===1?"":"s"}. Check it over, then tap Next: place chords. Your PDF is also saved with the song.`;
+  }catch(e){ if(st) st.textContent="Sorry, that PDF couldn't be read."; }
+}
+document.addEventListener("change", ev=>{ const inp=ev.target.closest("#lyPdfIn"); if(!inp||!inp.files||!inp.files[0]) return; const f=inp.files[0]; if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){ toast("That isn't a PDF"); return; } lyImportPdf(f,f.name); inp.value=""; });
+document.addEventListener("click", async ev=>{ const b=ev.target.closest('[data-ly="pdfuse"]'); if(!b) return; const v=await pdfGet(LY.s.id); if(!v){ toast("No PDF saved with this song yet"); return; } lyImportPdf(v.blob,v.name); });
+
 /* ----- PDFs kept with a song, on this device only (IndexedDB; too big to sync) ----- */
 const PDFS={db:null};
 function pdfDB(){ if(PDFS.db) return PDFS.db; PDFS.db=new Promise((res,rej)=>{ try{ const r=indexedDB.open("fw-pdfs",1); r.onupgradeneeded=()=>r.result.createObjectStore("pdfs"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); return PDFS.db; }
@@ -1438,10 +1542,12 @@ function lyDraw(){
     <div class="lybody"><div class="lywrap">
       <p class="note" style="margin:0 0 8px">${LY.mode==="new"?"<b>Step 1.</b> Paste the lyrics here. ":""}Lyrics on their own are fine: you'll tap words to add chords next. If you paste chords and words together (chords on the line above the words, like on Ultimate Guitar), they'll line up automatically. Lines like <span class="keycap">[Chorus]</span> become section headings, and guitar tab (lines starting e|, B|, G| and so on) shows as a tab box.</p>
       ${lyMapFor(s)?`<p class="note" style="margin:0 0 8px;color:var(--good);font-weight:600">✓ Fretwise has a chord map for this song. Paste just the words and the chords, section headings and strum patterns go in for you.</p>`:""}
+      <div class="row lyimp"><label class="btn">📄 Import from a PDF<input type="file" id="lyPdfIn" accept="application/pdf,.pdf" hidden></label><button class="btn ghost" data-ly="pdfuse" data-pdfbtn="${s.id}" hidden>Use the PDF saved with this song</button></div>
+      <p class="note" id="lyImpMsg" style="margin:4px 0 8px">Works with chord sheets that contain text (like Musicnotes and Ultimate Guitar PDFs). Fretwise reads the chords, words, sections, chord bars and strum patterns.</p>
       <textarea id="lyTxt" rows="18" style="width:100%;font-size:15px;line-height:1.5" placeholder="[Verse 1]&#10;Paste the words here…">${esc(LY.text)}</textarea>
       <div class="row" style="margin-top:8px"><a class="btn sm" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn sm" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn sm" href="${link("tabs",s)}" target="_blank" rel="noopener">Find tabs</a><a class="btn sm ghost" href="#guide" data-lyhelp>How it works</a>${LY.text?`<button class="btn sm ghost" data-ly="wipe">Delete this sheet</button>`:""}</div>
     </div></div>`;
-    const ta=document.getElementById("lyTxt"); if(!LY.text) setTimeout(()=>ta.focus(),60);
+    const ta=document.getElementById("lyTxt"); if(!LY.text) setTimeout(()=>ta.focus(),60); pdfFill(s.id);
     return;
   }
   if(LY.mode==="place"){
@@ -2989,6 +3095,7 @@ const GUIDE=[
    ["Badges and streaks","Practise a little most days. Streaks, hours and three-star runs unlock badges on Today."]],go:["#skills","Open Skills"]},
  {id:"lyrics",t:"Make a lyric and chord sheet",fig:()=>`<div class="lysheet" style="font-size:17px;text-align:left;max-width:320px;margin:0 auto">${lyRender("[Chorus]\n[G]Your words go [D]here with the\n[Em]chord on the [C]word you change on",false)}</div>`,steps:[
    ["Open the song","In the Library, tap a song. Near the top is Lyrics & chords. Tap Make a chord sheet."],
+   ["Or import a PDF","Bought sheet music as a PDF? On the paste screen tap Import from a PDF. Fretwise reads the chords, words, sections, chord bars, strum patterns, key and tempo on your device and fills the box for you. PDFs where the music is drawn as pictures can't be read."],
    ["Copy the words","Tap Find the lyrics (or Find chords + words for a site such as Ultimate Guitar that shows chords above the words). Select the text on that page and tap Copy."],
    ["Paste them in","Come back to Fretwise, hold in the big box and tap Paste, then tap Next: place chords. Chords that were above the words are lined up for you."],
    ["Tap the chord changes","Pick a chord from the buttons at the top, then tap the word where you change to it. Tap the word again to clear it. Undo takes back the last tap, and + Other adds any chord, like Cadd9."],
@@ -3019,7 +3126,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0820";
+const APP_VERSION="2026-12-30.0849";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
