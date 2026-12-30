@@ -434,6 +434,24 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
   .lysheet.rich .lysect.has>.lysec{grid-column:1;grid-row:1}.lysheet.rich .lysect.has>.lyaside{grid-column:2;grid-row:1/span 2;margin:0}.lysheet.rich .lysect.has>.lyrows{grid-column:1;grid-row:2}
   .lysheet.rich .lysect.has .lysec i{display:block;flex:1;border-top:1.5px dashed var(--line);position:relative;margin-right:-22px}.lysheet.rich .lysect.has .lysec i::after{content:"";position:absolute;right:-1px;top:-5px;border:4px solid transparent;border-left:6px solid var(--line)}
 }
+.stg{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:2}
+.stg-body{flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none}
+.stg-top{display:flex;gap:12px;align-items:baseline}.stg-sec{font:800 15px var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
+.stg-chords{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.stg-ch{font:800 clamp(44px,11vw,84px)/1 var(--f-mono);color:var(--muted);opacity:.55;transition:color .1s,opacity .1s}.stg-ch.on{color:var(--accent);opacity:1}
+.stg-arrow{font-size:28px;color:var(--muted)}
+.stg-next{display:flex;flex-direction:column;align-items:center;font:700 26px var(--f-mono);color:var(--muted);margin-left:10px;padding-left:16px;border-left:2px solid var(--line)}.stg-next small{font:700 10px var(--f-body);letter-spacing:.1em;text-transform:uppercase}
+.stg-diag{display:flex;gap:10px}.stg-diag figure{margin:0}.stg-diag svg{width:74px;height:90px}
+.stg-line{font-size:clamp(20px,4.6vw,30px);line-height:1.35}.stg-line .lyline,.stg-line{display:flex;flex-wrap:wrap;justify-content:center;column-gap:.32em}
+.stg-line.next{font-size:clamp(15px,3.4vw,20px);opacity:.45}
+.stg-line .lyseg b{color:var(--accent);font:700 .8em/1.25 var(--f-mono);min-height:1.25em;padding-right:.3em}
+.stg-tab{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:flex-start}.stg-tab pre{margin:0;font:clamp(14px,3.6vw,22px)/1.3 var(--f-mono);background:var(--sunk);border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px;text-align:left}.stg-tab pre.nx{opacity:.4;border-left-color:var(--line);font-size:clamp(11px,2.6vw,15px)}
+.stg-strum{display:flex;flex-wrap:wrap;justify-content:center;font-family:var(--f-mono);gap:2px}.stg-strum .c{display:inline-flex;flex-direction:column;align-items:center;min-width:1.6em;padding:2px 3px;border-radius:6px}.stg-strum .c b{font-size:24px;line-height:1.1}.stg-strum .c small{font-size:11px;color:var(--muted)}.stg-strum .c.rest b{color:var(--muted)}.stg-strum .c.on{background:var(--accent);color:#fff}.stg-strum .c.on small{color:#fff}
+.stg-strum.txt{font-size:14px;color:var(--muted)}
+.stg-beats{display:flex;justify-content:center;gap:10px;padding:8px}.stg-beats i{width:14px;height:14px;border-radius:50%;background:var(--line);transition:background .05s}.stg-beats i:first-child{width:18px;height:18px}.stg-beats i.on{background:var(--accent)}
+#stg .lyhd{flex-wrap:wrap}#stg .lyft{gap:6px;flex-wrap:nowrap}
+@media (max-width:600px){#stg .lyhd>.row{width:100%;justify-content:center}#stg .lyttl span{display:none}#stg .lyft .btn{padding-left:10px;padding-right:10px}#stg .stg-go{min-width:96px}#stgCount{display:none}}
+.stg-bpm{font:800 18px var(--f-mono);min-width:2.2em;text-align:center}.stg-go{min-width:120px;font-size:17px}
 .lypa{border-top:1px solid var(--line);padding-bottom:6px!important}
 .lypa-tempo{display:inline-flex;align-items:center;gap:6px}.lypa-tempo b{font:800 18px var(--f-mono);min-width:2.2em;text-align:center}
 .lypa-tog{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
@@ -1399,7 +1417,7 @@ function lySongPanel(s,e){ setTimeout(()=>pdfFill(s.id),0);
 /* ----- full-screen editor / player ----- */
 const LY={s:null,text:"",mode:"",sel:"",undo:[],scroll:null,speed:1,size:+(localStorage.getItem("fw-ly-size")||19),wake:null};
 function lyHost(){ let h=document.getElementById("lyx"); if(!h){ h=document.createElement("div"); h.id="lyx"; document.body.appendChild(h); } return h; }
-function lyClose(){ if(LPA.on) lyPaStop(true); document.body.classList.remove("lyprint"); lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
+function lyClose(){ stgClose(); if(LPA.on) lyPaStop(true); document.body.classList.remove("lyprint"); lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
 function lyPalette(){
   const e=eff(LY.s), base=[...new Set([...chordsIn(e.ch), ...lyChordsUsed(LY.text)])];
   if(LY.sel && LY.sel!=="__erase" && !base.includes(LY.sel)) base.push(LY.sel);
@@ -1482,6 +1500,7 @@ function lyBuildTimeline(){
 function lyBarsSeq(t){ const out=[]; const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c && lyIsChord(c))).filter(b=>b.length);
   for(let r=0;r<reps;r++) bars.forEach(b=>b.forEach(()=>out.push(LPA.bpb/b.length))); return out; }
 function lyPaUI(){ const t=document.getElementById("lyPaBar"); if(!t) return;
+  t.innerHTML=`<button class="btn primary" data-lpa="stage">▶ Play along (hands-free)</button><span class="note">One bar at a time with a metronome. Tap the screen to pause.</span>`; return;
   t.innerHTML=`<button class="btn ${LPA.on?"":"primary"}" data-lpa="go">${LPA.on?"■ Stop":"▶ Play along"}</button>
     <span class="lypa-tempo"><button class="btn sm" data-lpa="-5" aria-label="Slower">−</button><b id="lpaBpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-lpa="+5" aria-label="Faster">+</button></span>
     <label class="lypa-tog"><input type="checkbox" data-lpa="click" ${LPA.click?"checked":""}> Click</label><label class="lypa-tog"><input type="checkbox" data-lpa="count" ${LPA.count?"checked":""}> Count-in</label>
@@ -1512,6 +1531,7 @@ async function lyPaStart(){
 function lyPaStop(done){ LPA.on=false; clearInterval(LPA.timer); cancelAnimationFrame(LPA.raf); if(done){ LPA.i=0; document.querySelectorAll("#lyx .lynow").forEach(x=>x.classList.remove("lynow")); } else if(LPA.cur>=0) LPA.i=LPA.cur; lyPaUI(); const lab=document.getElementById("lpaBeat"); if(lab) lab.textContent=done?"Finished":""; }
 document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-lpa]"); if(b){ const a=b.dataset.lpa;
+    if(a==="stage"){ stgOpen(); return; }
     if(a==="go"){ LPA.on?lyPaStop():lyPaStart(); return; }
     if(a==="+5"||a==="-5"){ LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} if(LPA.on){ lyPaStop(); lyPaStart(); } else lyPaUI(); return; }
     return; }
@@ -1520,6 +1540,133 @@ document.addEventListener("click", ev=>{
 document.addEventListener("change", ev=>{ const b=ev.target.closest("[data-lpa]"); if(!b) return; LPA[b.dataset.lpa]=b.checked; try{ localStorage.setItem("fw-lpa-opts",JSON.stringify({click:LPA.click,count:LPA.count})); }catch(e){} });
 function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); LPA.i=0; LPA.tl=[]; LPA.on=false;
   try{ const o=JSON.parse(localStorage.getItem("fw-lpa-opts")||"{}"); if("click" in o) LPA.click=o.click; if("count" in o) LPA.count=o.count; }catch(e){} lyPaUI(); }
+
+/* ----- hands-free play-along: one bar at a time, advancing with the metronome ----- */
+const STG={steps:[],i:0,on:false,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
+function stgBarsOf(t){ const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c&&lyIsChord(c.replace(/^\(|\)$/g,"")))).filter(b=>b.length); const out=[]; for(let r=0;r<reps;r++) bars.forEach(b=>out.push(b)); return out; }
+function stgTabBars(lines){
+  const rows=lines.map(l=>{ const m=l.match(/^\s*([A-Ga-g][b#]?)\s?[|:](.*)$/); return m?{lab:m[1],segs:m[2].replace(/\s+x\d+\s*$/i,"").split("|").filter((x,i,a)=>!(i===a.length-1&&!x.trim()))}:null; }).filter(Boolean);
+  if(!rows.length) return []; const systems=[]; let sys=null;
+  rows.forEach(r=>{ if(!sys || (sys.length && r.lab===sys[0].lab) || sys.length>=6){ sys=[]; systems.push(sys); } sys.push(r); });
+  const out=[];
+  systems.forEach(sy=>{ const n=Math.max(...sy.map(r=>r.segs.length)); for(let k=0;k<n;k++) out.push(sy.map(r=>r.lab.padEnd(2," ")+"|"+(r.segs[k]||"")+"|").join("\n")); });
+  return out;
+}
+function stgBuild(){
+  const rows=lyParse(LY.text), secs=[]; let cur={name:"",chords:[],strum:[],count:[],rows:[]}; secs.push(cur);
+  rows.forEach(r=>{ if(r.k==="sec"){ cur={name:r.t,chords:[],strum:[],count:[],rows:[]}; secs.push(cur); }
+    else if(r.k==="chords") cur.chords.push(r.t); else if(r.k==="strum") cur.strum.push(r.t); else if(r.k==="count") cur.count.push(r.t);
+    else if(["line","bars","tab"].includes(r.k)) cur.rows.push(r); });
+  const bpb=LPA.bpb, steps=[];
+  secs.forEach(sec=>{
+    const barsDef=[]; sec.chords.forEach(c=>stgBarsOf(c).forEach(b=>barsDef.push(b)));
+    const lines=sec.rows.filter(r=>r.k==="line" && r.w.some(w=>w.t||w.ch.length));
+    const tabGroups=[]; let g=null; sec.rows.forEach(r=>{ if(r.k==="tab"){ if(!g){ g=[]; tabGroups.push(g); } g.push(r.t); } else g=null; });
+    const tabBars=[]; tabGroups.forEach(gr=>stgTabBars(gr).forEach(b=>tabBars.push(b)));
+    const base={sec:sec.name, strum:sec.strum[0]||"", count:sec.count[0]||""};
+    if(tabBars.length){
+      const N=tabBars.length, L=lines.length, lineOf=[];
+      if(L && barsDef.length){ let li=0, used=0; const need=r=>Math.max(1,r.w.reduce((a,w)=>a+w.ch.length,0));
+        for(let n=0;n<N;n++){ lineOf.push(li<L?li:-1); used+=barsDef[n%barsDef.length].length; if(li<L && used>=need(lines[li])){ li++; used=0; } } }
+      tabBars.forEach((tb,n)=>{ const ch=barsDef.length?barsDef[n%barsDef.length]:null; const li=L?(lineOf.length?lineOf[n]:Math.min(L-1,Math.floor(n*L/N))):-1;
+        steps.push({...base, chords:ch||[], beats:bpb, line:li>=0?lines[li]:null, hl:-1, tab:tb, tabNext:tabBars[n+1]||"", bar:n+1, bars:N}); });
+      return;
+    }
+    let slot=0; const flat=[]; barsDef.forEach(b=>b.forEach(c=>flat.push(bpb/b.length)));
+    const secSteps=[];
+    sec.rows.forEach(r=>{
+      if(r.k==="bars"){ stgBarsOf(r.t).forEach(b=>secSteps.push({...base, chords:b, beats:bpb, line:null, barsLine:r.t})); return; }
+      if(r.k!=="line") return;
+      const chs=[]; r.w.forEach(w=>w.ch.forEach(x=>chs.push(x.c)));
+      chs.forEach((c,m)=>{ const beats=flat.length?flat[slot++%flat.length]:bpb; secSteps.push({...base, chords:[c], beats, line:r, hl:m}); });
+    });
+    secSteps.forEach((st,i)=>{ st.bar=i+1; st.bars=secSteps.length; steps.push(st); });
+  });
+  return steps;
+}
+function stgLineHTML(r,hl){ if(!r) return ""; let m=0; const words=r.w.map(w=>({t:w.t,ch:w.ch.map(x=>({...x,hl:(m++)===hl}))}));
+  return words.map(w=>{ const cs=[...w.ch].sort((a,b)=>a.pos-b.pos); let out="",st=0; const segs=[]; let chord=null;
+    cs.forEach(x=>{ segs.push([chord,w.t.slice(st,x.pos)]); st=x.pos; chord=x; }); segs.push([chord,w.t.slice(st)]);
+    return `<span class="lyw">${segs.filter((sg,i)=>i>0||sg[1]).map(([c,t])=>`<span class="lyseg"><b class="${c&&c.hl?"lynow":""}">${c?esc(c.c):"&#8203;"}</b><span>${t?esc(t):(c?"&nbsp;&nbsp;":"")}</span></span>`).join("")}</span>`; }).join("");
+}
+function stgStrumCells(p,count){
+  let pat=String(p||"").replace(/\s*\([^)]*\)\s*$/,""); if(/^[DUdu\-x|. ]+$/.test(pat)&&/\s/.test(pat)) pat=pat.replace(/\s+/g,"");
+  if(!/^[DUdu\-x|.]+$/.test(pat)) return null; const cnt=String(count||"").replace(/[\s|]/g,""); const cells=[]; let k=0,beat=0;
+  for(const ch of pat){ if(ch==="|") continue; const lab=cnt?(cnt[k]||""):(k%2===0?String(++beat):"+"); cells.push({ch,lab}); k++; }
+  let b=-1; cells.forEach(c=>{ if(/\d/.test(c.lab)) b++; c.beat=Math.max(0,b); }); return {cells,beats:b+1};
+}
+function stgRender(){
+  const st=STG.steps[STG.i]; const box=document.getElementById("stgBody"); if(!box) return;
+  if(!st){ box.innerHTML=`<p class="empty">Add chords to the sheet first.</p>`; return; }
+  const nx=STG.steps[STG.i+1]; const nextChord=nx?nx.chords[0]:""; const chs=st.chords.length?st.chords:["–"];
+  const sc=stgStrumCells(st.strum,st.count);
+  const nextLine = st.line ? (STG.steps.slice(STG.i+1).find(s=>s.line && s.line!==st.line)||{}).line : null;
+  box.innerHTML=`<div class="stg-top"><span class="stg-sec">${esc(st.sec||"")}</span><span class="note">bar ${st.bar} of ${st.bars}</span></div>
+    <div class="stg-chords">${chs.map((c,i)=>`<span class="stg-ch" data-ci="${i}">${esc(c)}</span>`).join('<span class="stg-arrow">→</span>')}
+      ${nextChord?`<span class="stg-next"><small>next</small>${esc(nextChord)}</span>`:""}</div>
+    ${st.chords.length?`<div class="stg-diag">${st.chords.map(c=>`<figure>${chordSVG(c,STG.defs[c])||""}</figure>`).join("")}</div>`:""}
+    ${st.line?`<div class="stg-line lysheet">${stgLineHTML(st.line,st.hl)}</div>`:""}
+    ${nextLine?`<div class="stg-line next lysheet">${stgLineHTML(nextLine,-1)}</div>`:""}
+    ${st.barsLine?`<div class="stg-line">${lyBarsHTML(st.barsLine)}</div>`:""}
+    ${st.tab?`<div class="stg-tab"><pre class="now">${esc(st.tab)}</pre>${st.tabNext?`<pre class="nx">${esc(st.tabNext)}</pre>`:""}</div>`:""}
+    ${sc?`<div class="stg-strum">${sc.cells.map((c,i)=>`<span class="c ${c.ch==="-"||c.ch==="."?"rest":""}" data-b="${c.beat}" data-k="${i}"><b>${c.ch==="-"||c.ch==="."?"·":/d/i.test(c.ch)?"↓":/u/i.test(c.ch)?"↑":esc(c.ch)}</b><small>${esc(c.lab)}</small></span>`).join("")}</div>`:(st.strum?`<div class="stg-strum txt">${esc(st.strum)}</div>`:"")}`;
+  STG.sc=sc;
+}
+function stgUI(){ const b=document.getElementById("stgGo"); if(b) b.textContent=STG.on?"❚❚ Pause":"▶ Play"; const m=document.getElementById("stgBpm"); if(m) m.textContent=LPA.bpm; }
+function stgOpen(){
+  LPA.tl=[]; const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
+  STG.defs={}; lyParse(LY.text).forEach(r=>{ if(r.k==="define"){ const m=r.t.match(/^(\S+)\s+([x0-9]{6})/i); if(m) STG.defs[m[1]]=m[2]; } });
+  STG.steps=stgBuild(); STG.i=0; STG.on=false; lyStopScroll();
+  const h=document.createElement("div"); h.id="stg"; h.className="stg";
+  h.innerHTML=`<header class="lyhd"><button class="btn ghost sm" data-stg="close">✕ Back to sheet</button><div class="lyttl"><b>${esc(clean(LY.s.t))}</b><span>Hands-free play-along</span></div>
+    <div class="row" style="gap:6px;align-items:center"><button class="btn sm" data-stg="-5" aria-label="Slower">−</button><b id="stgBpm" class="stg-bpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-stg="+5" aria-label="Faster">+</button>
+    <label class="lypa-tog"><input type="checkbox" data-lpa="click" ${LPA.click?"checked":""}> Click</label><label class="lypa-tog"><input type="checkbox" data-lpa="count" ${LPA.count?"checked":""}> Count-in</label></div></header>
+    <div class="stg-body" id="stgBody" data-stg="tap"></div>
+    <div class="stg-beats" id="stgBeats">${Array.from({length:LPA.bpb},(_,i)=>`<i data-bt="${i}"></i>`).join("")}</div>
+    <footer class="lyft"><button class="btn" data-stg="sec">⟲ Section</button><button class="btn" data-stg="prev">◀ Bar</button><button class="btn primary stg-go" id="stgGo" data-stg="go">▶ Play</button><button class="btn" data-stg="next">Bar ▶</button><span class="note" id="stgCount"></span></footer>`;
+  document.getElementById("lyx").appendChild(h); stgRender(); stgUI(); lyWake();
+}
+function stgClose(){ stgStop(); const h=document.getElementById("stg"); if(h) h.remove(); }
+async function stgStart(){
+  if(!STG.steps.length) return; try{ const c=ac(); if(c.state!=="running") await c.resume(); }catch(e){}
+  STG.on=true; const beatMs=60000/LPA.bpm, pre=LPA.count?LPA.bpb:0; STG.pre=pre; STG.beatMs=beatMs;
+  STG.stepStart=[]; let b=0; STG.steps.forEach((st,i)=>{ STG.stepStart.push(b); b+=st.beats; }); STG.total=b;
+  STG.base=STG.stepStart[STG.i]; STG.t0=performance.now()+150; STG.nextBeat=0; STG.cur=STG.i;
+  const sched=()=>{ if(!STG.on) return; const c=ac(), now=performance.now();
+    while(STG.t0+STG.nextBeat*beatMs<now+120){ const bt=STG.t0+STG.nextBeat*beatMs, ab=STG.nextBeat-pre;
+      const absb=STG.base+ab; const inBar = ab<0 ? STG.nextBeat : (()=>{ let i=STG.cur; while(i+1<STG.stepStart.length && STG.stepStart[i+1]<=absb) i++; return absb-STG.stepStart[i]; })();
+      if(LPA.click||ab<0) lyPaClick(c.currentTime+Math.max(0,(bt-now)/1000), Math.round(inBar)%LPA.bpb===0); STG.nextBeat++; } };
+  STG.timer=setInterval(sched,25); sched();
+  const frame=()=>{ if(!STG.on) return; const beat=(performance.now()-STG.t0)/beatMs; const cnt=document.getElementById("stgCount");
+    if(beat<pre){ if(cnt) cnt.textContent=beat<0?"":"Count-in "+(Math.floor(beat)+1)+" of "+pre; stgBeat(Math.floor(Math.max(0,beat))%LPA.bpb,-1); }
+    else{ const ab=STG.base+beat-pre; let i=STG.cur; while(i+1<STG.stepStart.length && STG.stepStart[i+1]<=ab) i++;
+      if(ab>=STG.total){ stgStop(); STG.i=0; stgRender(); if(cnt) cnt.textContent="Finished"; return; }
+      if(i!==STG.i){ STG.i=i; stgRender(); } STG.cur=i; const inStep=ab-STG.stepStart[i]; if(cnt) cnt.textContent="";
+      stgBeat(Math.floor(inStep)%LPA.bpb, inStep); }
+    STG.raf=requestAnimationFrame(frame); };
+  STG.raf=requestAnimationFrame(frame); stgUI();
+}
+function stgBeat(b, inStep){
+  document.querySelectorAll("#stgBeats i").forEach((x,k)=>x.classList.toggle("on",k===b));
+  const st=STG.steps[STG.i]; if(!st || inStep<0) return;
+  if(st.chords.length>1){ const per=st.beats/st.chords.length, ci=Math.min(st.chords.length-1,Math.floor(inStep/per)); document.querySelectorAll("#stg .stg-ch").forEach((x,k)=>x.classList.toggle("on",k===ci)); }
+  else document.querySelectorAll("#stg .stg-ch").forEach(x=>x.classList.add("on"));
+  if(STG.sc && STG.sc.beats){ const secStart=(()=>{ let j=STG.i; while(j>0 && STG.steps[j-1].sec===st.sec) j--; return STG.stepStart[j]; })();
+    const ab=(STG.stepStart[STG.i]+inStep-secStart)%STG.sc.beats; const cells=document.querySelectorAll("#stg .stg-strum .c"); const bi=Math.floor(ab), frac=ab-bi;
+    const inBeat=[...cells].filter(c=>+c.dataset.b===bi); const pick=inBeat[Math.min(inBeat.length-1,Math.floor(frac*inBeat.length))];
+    cells.forEach(c=>c.classList.toggle("on",c===pick)); }
+}
+function stgStop(){ STG.on=false; clearInterval(STG.timer); cancelAnimationFrame(STG.raf); stgUI(); document.querySelectorAll("#stgBeats i").forEach(x=>x.classList.remove("on")); }
+function stgJump(i){ const was=STG.on; if(was) stgStop(); STG.i=Math.max(0,Math.min(STG.steps.length-1,i)); stgRender(); if(was) stgStart(); }
+document.addEventListener("click", ev=>{
+  const b=ev.target.closest("[data-stg]"); if(!b) return; const a=b.dataset.stg;
+  if(a==="close") return stgClose();
+  if(a==="go"||a==="tap"){ if(a==="tap" && ev.target.closest("button,input,label")) return; STG.on?stgStop():stgStart(); return; }
+  if(a==="prev") return stgJump(STG.i-1); if(a==="next") return stgJump(STG.i+1);
+  if(a==="sec"){ const sec=(STG.steps[STG.i]||{}).sec; let j=STG.i; while(j>0 && STG.steps[j-1].sec===sec) j--; if(j===STG.i && j>0){ const ps=STG.steps[j-1].sec; while(j>0 && STG.steps[j-1].sec===ps) j--; } return stgJump(j); }
+  if(a==="+5"||a==="-5"){ LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} const was=STG.on; if(was){ stgStop(); stgStart(); } stgUI(); }
+});
+
 function lyDur(){ const d=String(LY.s.d||"").match(/^(\d+):(\d\d)$/); return d? (+d[1]*60 + +d[2]) : 210; }
 function lyStopScroll(){ if(LY.scroll){ cancelAnimationFrame(LY.scroll.raf); LY.scroll=null; } const g=document.getElementById("lyGo"); if(g) g.textContent="▶ Auto-scroll"; }
 function lyStartScroll(){
@@ -1566,7 +1713,8 @@ document.addEventListener("click", ev=>{
   if(a==="slower"||a==="faster"){ LY.speed=Math.max(0.4,Math.min(2.5,+(LY.speed*(a==="faster"?1.15:1/1.15)).toFixed(2))); const sp=document.getElementById("lySpd"); if(sp) sp.textContent=Math.round(LY.speed*100)+"%"; return; }
   if(a==="top"){ lyStopScroll(); const el=document.getElementById("lyScroll"); if(el) el.scrollTop=0; return; }
 });
-document.addEventListener("keydown", ev=>{ if(LY.mode && ev.key==="Escape"){ ev.stopImmediatePropagation(); const c=document.querySelector('#lyx [data-ly="close"]'); if(c) c.click(); } else if(LY.mode==="play" && ev.key===" " && ev.target===document.body){ ev.preventDefault(); LY.scroll?lyStopScroll():lyStartScroll(); } }, true);
+document.addEventListener("keydown", ev=>{ if(document.getElementById("stg")){ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); stgClose(); return; } if(ev.key===" "){ ev.preventDefault(); STG.on?stgStop():stgStart(); return; } if(ev.key==="ArrowRight"){ stgJump(STG.i+1); return; } if(ev.key==="ArrowLeft"){ stgJump(STG.i-1); return; } }
+  if(LY.mode && ev.key==="Escape"){ ev.stopImmediatePropagation(); const c=document.querySelector('#lyx [data-ly="close"]'); if(c) c.click(); } else if(LY.mode==="play" && ev.key===" " && ev.target===document.body){ ev.preventDefault(); LY.scroll?lyStopScroll():lyStartScroll(); } }, true);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && LY.mode==="play") lyWake(); });
 document.addEventListener("click", ev=>{ if(!ev.target.closest("[data-lyhelp]")) return; ev.preventDefault();
   if(LY.mode){ const ta=document.getElementById("lyTxt"); if(ta && ta.value!==LY.text){ LY.text=ta.value; lySave(true); } lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; }
@@ -2871,7 +3019,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0755";
+const APP_VERSION="2026-12-30.0820";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
