@@ -1645,7 +1645,7 @@ function lyPaMark(i){ document.querySelectorAll("#lyx .lynow").forEach(x=>x.clas
   if(vis && sc){ const r=vis.getBoundingClientRect(), sr=sc.getBoundingClientRect(); if(r.top<sr.top+sr.height*0.2 || r.top>sr.top+sr.height*0.55) sc.scrollTo({top:sc.scrollTop+(r.top-sr.top)-sr.height*0.33,behavior:"smooth"}); } }
 async function lyPaStart(){
   LPA.tl=lyBuildTimeline(); if(!LPA.tl.length){ toast("Add chords to the sheet first"); return; }
-  lyStopScroll(); try{ const c=ac(); if(c.state!=="running") await c.resume(); }catch(e){}
+  lyStopScroll(); try{ const c=ac(); if(c && c.state!=="running") await wakeAudio(c); }catch(e){}
   LPA.on=true; LPA.beatMs=60000/LPA.bpm; const pre=LPA.count?LPA.bpb:0;
   // beat schedule: list of chord start beats
   LPA.starts=[]; let b=pre; LPA.tl.forEach(e=>{ LPA.starts.push(b); b+=e.beats; }); LPA.total=b; LPA.pre=pre;
@@ -1982,11 +1982,13 @@ async function stgStart(){
   if(!STG.steps.length) return;
   let c=ac(); let ok=c && await wakeAudio(c);
   if(!ok && c && (c.state==="interrupted"||c.state==="closed"||c.state==="suspended")){ try{ c.close(); }catch(e){} actx=null; c=ac(); audioUnlock(); ok=await wakeAudio(c); }
-  if(!ok){ const cnt=document.getElementById("stgCount"); toast("Tap Play again to start the click"); return; }
+  STG.silent=!ok; STG.wallOff=null;
+  if(STG.silent) toast("No sound from your device yet: playing along silently. Check the volume, then press Stop and Play to try the sound again.");
   STG.on=true; const beatMs=60000/LPA.bpm, pre=LPA.count?LPA.bpb:0; STG.pre=pre; STG.beatMs=beatMs;
   STG.stepStart=[]; let b=0; STG.steps.forEach((st,i)=>{ STG.stepStart.push(b); b+=st.beats; }); STG.total=b;
   STG.base=STG.stepStart[STG.i]; STG.cur=STG.i;
   // one looping bar of clicks: a single sound source the iPhone keeps playing reliably
+  if(STG.silent){ STG.src=null; STG.gain=null; STG.ctx=null; const t0=performance.now()/1000+0.15; STG.tc0=t0; STG.hitCursor=STG.base; STG.barCursor=null; STG.first=true; clearInterval(STG.timer); stgRunFrames(null,t0,beatMs,pre); return; }
   const sr=c.sampleRate, barSec=LPA.bpb*beatMs/1000, buf=c.createBuffer(1,Math.max(1,Math.round(barSec*sr)),sr), d=buf.getChannelData(0);
   for(let k=0;k<LPA.bpb;k++){ const off=Math.round(k*beatMs/1000*sr), f=k===0?1600:1000, amp=k===0?0.75:0.45;
     for(let n=0;n<Math.round(0.045*sr) && off+n<d.length;n++){ const t=n/sr; d[off+n]+=amp*Math.sin(2*Math.PI*f*t)*Math.exp(-t*70); } }
@@ -1998,13 +2000,22 @@ async function stgStart(){
   src.start(t0, startOff%buf.duration); STG.src=src; STG.gain=g; STG.ctx=c; STG.tc0=t0 - (pre?0:0);
   STG.lastCt=c.currentTime; STG.lastPerf=performance.now(); STG.stall=0;
   STG.tc0=t0; STG.hitCursor=STG.base; STG.barCursor=null; STG.first=true; clearInterval(STG.timer); STG.timer=setInterval(stgScheduleBand,60); stgScheduleBand();
-  const now=()=>{ const ct=c.currentTime, pn=performance.now();
+  stgRunFrames(c,t0,beatMs,pre);
+}
+// the visual clock: follows the audio clock while it ticks; if the device stops or never starts the sound, carries on in time on the wall clock
+function stgRunFrames(c,t0,beatMs,pre){
+  const now=()=>{ const pn=performance.now();
+    if(STG.silent || !c){ if(STG.wallOff==null) STG.wallOff=0; return pn/1000+STG.wallOff; }
+    const ct=c.currentTime;
     if(ct!==STG.lastCt){ STG.lastCt=ct; STG.lastPerf=pn; STG.stall=0; return ct; }
-    const gap=(pn-STG.lastPerf)/1000; if(gap>0.35 && c.state==="running"){ return ct; }   // clock simply hasn't ticked over yet
+    const gap=(pn-STG.lastPerf)/1000;
+    if(gap<0.6) return ct;                                      // clock simply hasn't ticked over yet
     if(c.state!=="running"){ STG.stall++; if(STG.stall%30===1){ try{ c.resume(); }catch(e){} } }
+    if(gap>1.2){ // sound has stalled: keep going without it rather than freezing
+      STG.silent=true; STG.wallOff=STG.lastCt-STG.lastPerf/1000; try{ if(STG.src){ STG.src.stop(); STG.src.disconnect(); } }catch(e){} STG.src=null; STG.ctx=null; clearInterval(STG.timer);
+      toast("Your device paused the sound: carrying on silently. Press Stop and Play to bring the sound back."); return pn/1000+STG.wallOff; }
     return ct; };
   const frame=()=>{ if(!STG.on) return; const ct=now(); const beat=(ct-t0)*1000/beatMs; const cnt=document.getElementById("stgCount");
-    if(c.state!=="running" && STG.stall>90){ stgStop(); const m=document.getElementById("stgCount"); toast("Your iPhone paused the sound. Tap Play to carry on."); return; }
     if(beat<pre){ if(cnt) cnt.textContent=beat<0?"":"Count-in "+(Math.floor(beat)+1)+" of "+pre; stgBeat(Math.floor(Math.max(0,beat))%LPA.bpb,-1); }
     else{ const ab=STG.base+beat-pre; let i=STG.cur; while(i+1<STG.stepStart.length && STG.stepStart[i+1]<=ab) i++;
       if(ab>=STG.total){ stgStop(); STG.i=0; if(STG.view==="sheet") sheetClear(); else stgRender(); if(cnt) cnt.textContent="Finished"; return; }
@@ -3116,7 +3127,7 @@ function starsFor(acc){ return acc>=90?3:acc>=70?2:acc>=45?1:0; }
 function starStr(n){ return "★".repeat(n)+"☆".repeat(3-n); }
 async function wakeAudio(ctx){
   if(ctx.state==="running") return true;
-  try{ await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,700))]); }catch(e){}
+  try{ await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,1800))]); }catch(e){}
   return ctx.state==="running";
 }
 async function paStart(id,bpm){
@@ -3390,7 +3401,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1206";
+const APP_VERSION="2026-12-30.1428";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
