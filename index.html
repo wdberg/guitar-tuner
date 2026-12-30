@@ -1172,8 +1172,10 @@ function openSong(id){
   };
 }
 /* ---------- lyric + chord sheets (the person's own pasted words, kept on their devices only) ---------- */
-const LY_CHORD=/^(?:N\.?C\.?|[A-G](?:#|b)?(?:maj|min|m|M|dim|aug|sus|add)?\d*(?:(?:sus|add|maj|b|#)\d+)*(?:\/[A-G](?:#|b)?)?)$/;
-const lyIsChord=t=>LY_CHORD.test(t);
+const LY_CHORD=/^(?:N\.?C\.?|[A-G](?:#|b)?(?:maj|min|mi|m|M|dim|aug|sus|add|\+|°|ø)?(?:6\/9|\d*)(?:\(?(?:sus|add|maj|no|b|#)?\d+\)?)*(?:\/[A-G](?:#|b)?)?)$/;
+const lyNorm=t=>String(t).replace(/♯/g,"#").replace(/♭/g,"b");
+const lyUnparen=t=>t.replace(/^\((.*)\)$/,"$1");
+const lyIsChord=t=>LY_CHORD.test(lyNorm(t));
 const LY_SEC=/^\s*(?:\[([^\]]+)\]|\{(?:c|comment|soc|sov|start_of_\w+)\s*:?\s*([^}]*)\}|((?:intro|verse|pre-?chorus|chorus|bridge|outro|guitar solo|solo|interlude|instrumental|refrain|hook|coda|tag|break|riff|ending)(?:\s*\d+)?(?:\s*\(?x\s?\d\)?)?)\s*:?)\s*$/i;
 function lyDoc(s){ return docs["ly_"+s.id] || null; }
 function lySection(line){
@@ -1182,24 +1184,24 @@ function lySection(line){
   if(m[1] && lyIsChord(v)) return null;
   return v || null;
 }
-function lyIsBars(line){ const t=line.trim(); if(!/^\|/.test(t) || t.split("|").length<3) return false; return t.replace(/[|]/g," ").split(/\s+/).filter(Boolean).every(x=>lyIsChord(x.replace(/^\(|\)$/g,"")) || /^(x\d+|\(x\d+\)|%|-+|\.+|\/+)$/i.test(x)); }
+function lyIsBars(line){ const t=line.trim(); if(!/^\|/.test(t) || t.split("|").length<3) return false; return t.replace(/[|]/g," ").split(/\s+/).filter(Boolean).every(x=>lyIsChord(lyUnparen(x)) || /^(x\d+|\(x\d+\)|%|-+|\.+|\/+)$/i.test(x)); }
 function lyIsTab(line){ return /^\s*[A-Ga-g][b#]?\s?[|:][-0-9|hpbrx\/\\~^().sv*=<> ]{4,}$/.test(line); }
 /* chords-over-words (Ultimate Guitar style) -> inline [C]hords */
 function lyChordLine(line){
   const toks=line.replace(/\[\/?ch\]/g,"").trim().split(/\s+/).filter(Boolean);
   if(!toks.length) return false;
-  let n=0; for(const t of toks){ const c=t.replace(/^\(|\)$/g,""); if(lyIsChord(c)) n++; else if(!/^(\||-+|x\d+|\(x\d+\)|\*|%|\/+|\.+)$/i.test(t)) return false; }
+  let n=0; for(const t of toks){ const c=lyUnparen(t); if(lyIsChord(c)) n++; else if(!/^(\||-+|x\d+|\(x\d+\)|\*|%|\/+|\.+)$/i.test(t)) return false; }
   return n>0;
 }
 function lyImport(raw){
-  const lines=String(raw||"").replace(/\r/g,"").replace(/\t/g,"    ").replace(/\[\/?tab\]/g,"").split("\n");
+  const lines=lyNorm(String(raw||"")).replace(/\r/g,"").replace(/\t/g,"    ").replace(/\[\/?tab\]/g,"").split("\n");
   if(lines.some(l=>/\[[A-G][^\]\s]{0,8}\][^\s\]]/.test(l) || /\[[A-G][^\]\s]{0,8}\]\s*\w/.test(l)) && !lines.some(lyChordLine)) return lines.join("\n").trim(); // already ChordPro
   const out=[];
   for(let i=0;i<lines.length;i++){
     const L=lines[i].replace(/\[\/?ch\]/g,"");
     if(lyIsBars(L)){ out.push(L.trim()); continue; }
     if(lyChordLine(L) && !lySection(L)){
-      const pos=[]; const re=/\S+/g; let m; while((m=re.exec(L))){ const c=m[0].replace(/^\(|\)$/g,""); if(lyIsChord(c)) pos.push([m.index,c]); }
+      const pos=[]; const re=/\S+/g; let m; while((m=re.exec(L))){ const c=lyUnparen(m[0]); if(lyIsChord(c)) pos.push([m.index,c]); }
       let nx=lines[i+1];
       if(nx!=null && !nx.trim() && lines[i+2]!=null && lines[i+2].trim() && !lyChordLine(lines[i+2]) && !lySection(lines[i+2]) && !lyIsBars(lines[i+2]) && !/^\s*\{/.test(lines[i+2])){ i++; nx=lines[i+1]; }
       if(nx!=null && nx.trim() && !lyChordLine(nx) && !lySection(nx) && !lyIsTab(nx)){
@@ -1207,8 +1209,10 @@ function lyImport(raw){
         const snap=q=>{ // chords that land on a space or just inside a word go to the start of that word
           if(q>=t.length) return q;
           if(/\s/.test(t[q])){ let r=q; while(r<t.length && /\s/.test(t[r])) r++; return r<t.length && r-q<=3 ? r : q; }
-          let st=q; while(st>0 && !/\s/.test(t[st-1])) st--; if(q-st<=2) return st;
-          let nx=q; while(nx<t.length && !/\s/.test(t[nx])) nx++; while(nx<t.length && /\s/.test(t[nx])) nx++; return nx-q<=1 && nx<t.length ? nx : q; };
+          let st=q; while(st>0 && !/\s/.test(t[st-1])) st--;
+          let nx=q; while(nx<t.length && !/\s/.test(t[nx])) nx++; while(nx<t.length && /\s/.test(t[nx])) nx++;
+          const back=q-st, fwd=nx<t.length?nx-q:99;
+          if(back<=2 && back<=fwd) return st; if(fwd<=2) return nx; if(back<=3) return st; return q; };
         const placed=pos.map(([q,c])=>[snap(q),c]);
         for(let k=placed.length-1;k>=0;k--){ const [q,c]=placed[k]; t=t.slice(0,q)+"["+c+"]"+t.slice(q); }
         out.push(t.replace(/\s+$/,"")); i++;
@@ -1650,7 +1654,7 @@ function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.ge
 
 /* ----- hands-free play-along: one bar at a time, advancing with the metronome ----- */
 const STG={steps:[],i:0,on:false,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
-function stgBarsOf(t){ const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c&&lyIsChord(c.replace(/^\(|\)$/g,"")))).filter(b=>b.length); const out=[]; for(let r=0;r<reps;r++) bars.forEach(b=>out.push(b)); return out; }
+function stgBarsOf(t){ const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c&&lyIsChord(lyUnparen(c)))).filter(b=>b.length); const out=[]; for(let r=0;r<reps;r++) bars.forEach(b=>out.push(b)); return out; }
 function stgTabBars(lines){
   const rows=lines.map(l=>{ const m=l.match(/^\s*([A-Ga-g][b#]?)\s?[|:](.*)$/); return m?{lab:m[1],segs:m[2].replace(/\s+x\d+\s*$/i,"").split("|").filter((x,i,a)=>!(i===a.length-1&&!x.trim()))}:null; }).filter(Boolean);
   if(!rows.length) return []; const systems=[]; let sys=null;
@@ -3131,7 +3135,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0940";
+const APP_VERSION="2026-12-30.0948";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
