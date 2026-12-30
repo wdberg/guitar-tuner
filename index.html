@@ -448,6 +448,9 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 .stg-tab{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;align-items:flex-start}.stg-tab pre{margin:0;font:clamp(14px,3.6vw,22px)/1.3 var(--f-mono);background:var(--sunk);border-left:3px solid var(--accent);border-radius:8px;padding:8px 12px;text-align:left}.stg-tab pre.nx{opacity:.4;border-left-color:var(--line);font-size:clamp(11px,2.6vw,15px)}
 .stg-strum{display:flex;flex-wrap:wrap;justify-content:center;font-family:var(--f-mono);gap:2px}.stg-strum .c{display:inline-flex;flex-direction:column;align-items:center;min-width:1.6em;padding:2px 3px;border-radius:6px}.stg-strum .c b{font-size:24px;line-height:1.1}.stg-strum .c small{font-size:11px;color:var(--muted)}.stg-strum .c.rest b{color:var(--muted)}.stg-strum .c.on{background:var(--accent);color:#fff}.stg-strum .c.on small{color:#fff}
 .stg-strum.txt{font-size:14px;color:var(--muted)}
+.stg-strumbar{display:flex;justify-content:center;align-items:center;gap:12px;padding:4px 10px 0;flex-wrap:wrap}
+.stg-pick{margin:6px 12px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:46vh;overflow:auto}
+.stg-choices{display:flex;flex-direction:column;gap:6px}.stg-choices .btn{justify-content:flex-start;text-align:left}
 .stg-beats{display:flex;justify-content:center;gap:10px;padding:8px}.stg-beats i{width:14px;height:14px;border-radius:50%;background:var(--line);transition:background .05s}.stg-beats i:first-child{width:18px;height:18px}.stg-beats i.on{background:var(--accent)}
 #stg .lyhd{flex-wrap:wrap}#stg .lyft{gap:6px;flex-wrap:nowrap}
 @media (max-width:600px){#stg .lyhd>.row{width:100%;justify-content:center}#stg .lyttl span{display:none}#stg .lyft .btn{padding-left:10px;padding-right:10px}#stg .stg-go{min-width:96px}#stgCount{display:none}}
@@ -1649,9 +1652,9 @@ document.addEventListener("click", ev=>{
   if(LY.mode==="play"){ const ch=ev.target.closest("#lyx .lyseg b, #lyx .mc, #lyx .lybars b"); if(ch){ if(!LPA.tl.length) LPA.tl=lyBuildTimeline(); const i=LPA.tl.findIndex(e=>e.els.includes(ch)); if(i>=0){ const was=LPA.on; if(was) lyPaStop(); LPA.i=i; lyPaMark(i); if(was) lyPaStart(); else { const lab=document.getElementById("lpaBeat"); if(lab) lab.textContent="Starts here"; } } } }
 });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden" && STG.on) stgStop(); });
-document.addEventListener("change", ev=>{ const b=ev.target.closest("[data-lpa]"); if(!b) return; LPA[b.dataset.lpa]=b.checked; if(b.dataset.lpa==="click" && STG.on && STG.gain && STG.ctx){ try{ STG.gain.gain.setValueAtTime(b.checked?1:0,STG.ctx.currentTime); }catch(e){} } try{ localStorage.setItem("fw-lpa-opts",JSON.stringify({click:LPA.click,count:LPA.count})); }catch(e){} });
+document.addEventListener("change", ev=>{ const b=ev.target.closest("[data-lpa]"); if(!b) return; LPA[b.dataset.lpa]=b.checked; if(b.dataset.lpa==="click" && STG.on && STG.gain && STG.ctx){ try{ STG.gain.gain.setValueAtTime(b.checked?1:0,STG.ctx.currentTime); }catch(e){} } try{ localStorage.setItem("fw-lpa-opts",JSON.stringify({click:LPA.click,count:LPA.count,hear:LPA.hear})); }catch(e){} if(b.dataset.lpa==="hear" && STG.on && STG.ctx){ STG.hitCursor=Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base); } });
 function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); LPA.i=0; LPA.tl=[]; LPA.on=false;
-  try{ const o=JSON.parse(localStorage.getItem("fw-lpa-opts")||"{}"); if("click" in o) LPA.click=o.click; if("count" in o) LPA.count=o.count; }catch(e){} lyPaUI(); }
+  try{ const o=JSON.parse(localStorage.getItem("fw-lpa-opts")||"{}"); if("click" in o) LPA.click=o.click; if("count" in o) LPA.count=o.count; if("hear" in o) LPA.hear=o.hear; }catch(e){} lyPaUI(); }
 
 /* ----- hands-free play-along: one bar at a time, advancing with the metronome ----- */
 const STG={steps:[],i:0,on:false,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
@@ -1670,12 +1673,18 @@ function stgBuild(){
     else if(r.k==="chords") cur.chords.push(r.t); else if(r.k==="strum") cur.strum.push(r.t); else if(r.k==="count") cur.count.push(r.t);
     else if(["line","bars","tab"].includes(r.k)) cur.rows.push(r); });
   const bpb=LPA.bpb, steps=[];
+  const songStrum=(eff(LY.s).strum||"").trim(); const defStrum = bpb===3?"D-DUDU":bpb===6?"D--UDU|D--UDU":"D-DU-UDU";
+  let lastStrum=null, lastCount="";
   secs.forEach(sec=>{
+    if(sec.strum.length){ lastStrum=sec.strum[0]; lastCount=sec.count[0]||""; }
+    const useStrum = sec.strum[0] || lastStrum || (stgStrumCells(songStrum,"")?songStrum:"") || defStrum;
+    const useCount = sec.strum.length ? (sec.count[0]||"") : (lastStrum?lastCount:"");
+    sec.autoStrum = !sec.strum.length;
     const barsDef=[]; sec.chords.forEach(c=>stgBarsOf(c).forEach(b=>barsDef.push(b)));
     const lines=sec.rows.filter(r=>r.k==="line" && r.w.some(w=>w.t||w.ch.length));
     const tabGroups=[]; let g=null; sec.rows.forEach(r=>{ if(r.k==="tab"){ if(!g){ g=[]; tabGroups.push(g); } g.push(r.t); } else g=null; });
     const tabBars=[]; tabGroups.forEach(gr=>stgTabBars(gr).forEach(b=>tabBars.push(b)));
-    const base={sec:sec.name, strum:sec.strum[0]||"", count:sec.count[0]||""};
+    const base={sec:sec.name, strum:useStrum, count:useCount, auto:sec.autoStrum};
     if(tabBars.length){
       const N=tabBars.length, L=lines.length, lineOf=[];
       if(L && barsDef.length){ let li=0, used=0; const need=r=>Math.max(1,r.w.reduce((a,w)=>a+w.ch.length,0));
@@ -1721,9 +1730,72 @@ function stgRender(){
     ${nextLine?`<div class="stg-line next lysheet">${stgLineHTML(nextLine,-1)}</div>`:""}
     ${st.barsLine?`<div class="stg-line">${lyBarsHTML(st.barsLine)}</div>`:""}
     ${st.tab?`<div class="stg-tab"><pre class="now">${esc(st.tab)}</pre>${st.tabNext?`<pre class="nx">${esc(st.tabNext)}</pre>`:""}</div>`:""}
+    ${st.auto&&sc?`<div class="note" style="margin-bottom:-6px">Suggested strum: tap Strum pattern to change it</div>`:""}
     ${sc?`<div class="stg-strum">${sc.cells.map((c,i)=>`<span class="c ${c.ch==="-"||c.ch==="."?"rest":""}" data-b="${c.beat}" data-k="${i}"><b>${c.ch==="-"||c.ch==="."?"·":/d/i.test(c.ch)?"↓":/u/i.test(c.ch)?"↑":esc(c.ch)}</b><small>${esc(c.lab)}</small></span>`).join("")}</div>`:(st.strum?`<div class="stg-strum txt">${esc(st.strum)}</div>`:"")}`;
   STG.sc=sc;
 }
+
+/* strum picker + heard strums */
+const STRUM_CHOICES=[["D-D-D-D-","Down on every beat"],["D-DU-UDU","Pop / folk (most common)"],["D-DUDUDU","Driving"],["DUDUDUDU","Steady 8ths"],["D--UDU","6/8 sway"],["D-DUDU","Waltz (3/4)"],["D---D---","Slow, two per bar"],["D-xU-UxU","With muted chucks (x)"]];
+function stgPickOpen(){
+  const el=document.getElementById("stgPick"); if(!el) return; if(!el.hidden){ el.hidden=true; return; }
+  const st=STG.steps[STG.i]||{}; el.innerHTML=`<p class="note" style="margin:0 0 6px">Strum for <b>${esc(st.sec||"this song")}</b>. D = down, U = up, - = miss a beat, x = muted chuck.</p>
+    <div class="stg-choices">${STRUM_CHOICES.map(([p,n])=>`<button class="btn sm ${st.strum===p?"primary":""}" data-stgpat="${p}"><span class="keycap">${p}</span> ${esc(n)}</button>`).join("")}</div>
+    <div class="row" style="margin-top:6px"><input id="stgPatIn" placeholder="Your own, e.g. D-DU-UDU" style="flex:1;font-family:var(--f-mono)" value="${esc(st.strum||"")}"><button class="btn sm primary" data-stgpat="__own">Use</button></div>
+    <label class="lypa-tog" style="margin-top:6px"><input type="checkbox" id="stgPatAll"> Use for the whole song</label>`;
+  el.hidden=false;
+}
+function stgSetPattern(pat, all){
+  pat=String(pat||"").trim(); if(!pat || !/^[DUdux\-|. ]+$/.test(pat)){ toast("Use D, U, - and x, like D-DU-UDU"); return; }
+  const lines=LY.text.split("\n"); const st=STG.steps[STG.i]||{};
+  const isSec=l=>!!lySection(l), isStrum=l=>/^\s*\{strum\s*:/i.test(l), isCount=l=>/^\s*\{count\s*:/i.test(l);
+  const setAfter=(idx)=>{ let j=idx+1; while(j<lines.length && /^\s*\{(chords|strum|count)\s*:/i.test(lines[j])){ if(isStrum(lines[j])||isCount(lines[j])){ lines.splice(j,1); continue; } j++; } lines.splice(j,0,`{strum: ${pat}}`); };
+  if(all){ for(let i=lines.length-1;i>=0;i--) if(isSec(lines[i])) setAfter(i); if(!lines.some(isSec)){ lines.unshift(`{strum: ${pat}}`); } }
+  else { let idx=-1; lines.forEach((l,i)=>{ if(isSec(l) && lySection(l)===st.sec && idx<0) idx=i; }); if(idx>=0) setAfter(idx); else lines.unshift(`{strum: ${pat}}`); }
+  LY.text=lines.join("\n"); save("ly_"+LY.s.id,{text:LY.text});
+  const keep=STG.i, was=STG.on; if(was) stgStop(); STG.steps=stgBuild(); STG.i=Math.min(keep,STG.steps.length-1); stgRender(); document.getElementById("stgPick").hidden=true; toast(all?"Strum set for the whole song":"Strum set for "+(st.sec||"this section")); if(was) stgStart();
+}
+document.addEventListener("click", ev=>{ const b=ev.target.closest("[data-stgpat]"); if(!b) return; const v=b.dataset.stgpat==="__own"?(document.getElementById("stgPatIn")||{}).value:b.dataset.stgpat; stgSetPattern(v, (document.getElementById("stgPatAll")||{}).checked); });
+const OPEN_HZ=[82.41,110,146.83,196,246.94,329.63];
+function chordFrets(name){ const d=STG.defs&&STG.defs[name]; if(d) return [...d.toLowerCase()].map(c=>c==="x"?-1:+c);
+  if(SHAPES[name]) return [...SHAPES[name]].map(c=>c==="x"?-1:+c);
+  let v=libFirst(name); if(!v && /\//.test(name)){ const b=name.split("/")[0]; if(SHAPES[b]) return [...SHAPES[b]].map(c=>c==="x"?-1:+c); v=libFirst(b); }
+  return v? v.map(x=>x===null?-1:x) : null; }
+const STRUM_CACHE={};
+function strumBuffer(c, chord, dir){
+  const key=chord+"|"+dir; if(STRUM_CACHE[key] && STRUM_CACHE[key].sampleRate===c.sampleRate) return STRUM_CACHE[key];
+  const fr=chordFrets(chord); const sr=c.sampleRate, len=Math.round(sr*(dir==="x"?0.09:0.85)), buf=c.createBuffer(1,len,sr), d=buf.getChannelData(0);
+  if(dir==="x"){ for(let t=0;t<len;t++) d[t]=(Math.random()*2-1)*0.5*Math.exp(-t/sr*60); STRUM_CACHE[key]=buf; return buf; }
+  if(!fr){ return null; }
+  let order=fr.map((f,i)=>[f,i]).filter(([f])=>f>=0); if(dir==="U") order=order.reverse().slice(0,4);
+  order.forEach(([f,si],k)=>{ const hz=OPEN_HZ[si]*Math.pow(2,f/12), N=Math.max(2,Math.round(sr/hz)), ring=new Float32Array(N); for(let i=0;i<N;i++) ring[i]=Math.random()*2-1;
+    const off=Math.round(k*(dir==="U"?0.006:0.009)*sr), amp=(dir==="U"?0.11:0.15); let i=0;
+    for(let t=off;t<len;t++){ const nx=(i+1)%N; d[t]+=ring[i]*amp*(t-off<len*0.8?1:(len-t)/(len*0.2)); ring[i]=(ring[i]+ring[nx])*0.5*0.996; i=nx; } });
+  STRUM_CACHE[key]=buf; return buf;
+}
+function stgHits(){ // the pattern's hits as beat offsets within one cycle
+  const st=STG.steps[STG.i]; return st; }
+function stgScheduleStrums(){
+  if(!STG.on || !LPA.hear || !STG.ctx) return; const c=STG.ctx, beatSec=60/LPA.bpm, ahead=c.currentTime+0.35;
+  while(true){
+    const ab=STG.hitCursor; const t=STG.tc0+(STG.pre+ab-STG.base)*beatSec; if(t>ahead || ab>=STG.total) break;
+    let i=0; while(i+1<STG.stepStart.length && STG.stepStart[i+1]<=ab+1e-6) i++; const st=STG.steps[i];
+    let s0=i; while(s0>0 && STG.steps[s0-1].sec===st.sec) s0--; const S=STG.stepStart[s0];
+    const sc=stgStrumCells(st.strum,st.count); if(!sc||!sc.beats){ STG.hitCursor=STG.stepStart[i]+st.beats; continue; }
+    const pos=[]; const byBeat={}; sc.cells.forEach(cl=>{ (byBeat[cl.beat]=byBeat[cl.beat]||[]).push(cl); });
+    Object.keys(byBeat).forEach(b=>byBeat[b].forEach((cl,j,arr)=>pos.push({p:+b+j/arr.length,ch:cl.ch}))); pos.sort((a,b)=>a.p-b.p);
+    const L=sc.beats, rel=ab-S, cyc=Math.floor(rel/L+1e-9); let next=pos.find(x=>x.p>=rel-cyc*L-1e-6); let hitAb;
+    if(next) hitAb=S+cyc*L+next.p; else { next=pos[0]; hitAb=S+(cyc+1)*L+next.p; }
+    STG.hitCursor=hitAb+1e-4;
+    let j=0; while(j+1<STG.stepStart.length && STG.stepStart[j+1]<=hitAb+1e-6) j++; const sj=STG.steps[j];
+    const ht=STG.tc0+(STG.pre+hitAb-STG.base)*beatSec; if(ht<c.currentTime || hitAb<STG.base) continue;
+    const ch=next.ch.toUpperCase(); if(ch!=="D" && ch!=="U" && ch!=="X") continue;
+    const chs=sj.chords.length?sj.chords:[]; let chord=chs[0]; if(chs.length>1){ const per=sj.beats/chs.length; chord=chs[Math.min(chs.length-1,Math.floor((hitAb-STG.stepStart[j])/per))]; }
+    if(!chord && ch!=="X") continue; const buf=strumBuffer(c, chord||"", ch==="X"?"x":ch); if(!buf) continue;
+    const src=c.createBufferSource(), g=c.createGain(); g.gain.value=ch==="D"?0.9:0.6; src.buffer=buf; src.connect(g).connect(c.destination); src.start(ht);
+  }
+}
+
 function stgUI(){ const b=document.getElementById("stgGo"); if(b) b.textContent=STG.on?"❚❚ Pause":"▶ Play"; const m=document.getElementById("stgBpm"); if(m) m.textContent=LPA.bpm; }
 function stgOpen(){
   LPA.tl=[]; const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
@@ -1734,6 +1806,8 @@ function stgOpen(){
     <div class="row" style="gap:6px;align-items:center"><button class="btn sm" data-stg="-5" aria-label="Slower">−</button><b id="stgBpm" class="stg-bpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-stg="+5" aria-label="Faster">+</button>
     <label class="lypa-tog"><input type="checkbox" data-lpa="click" ${LPA.click?"checked":""}> Click</label><label class="lypa-tog"><input type="checkbox" data-lpa="count" ${LPA.count?"checked":""}> Count-in</label></div></header>
     <div class="stg-body" id="stgBody" data-stg="tap"></div>
+    <div class="stg-strumbar"><button class="btn sm" data-stg="strum">Strum pattern ▾</button><label class="lypa-tog"><input type="checkbox" data-lpa="hear" ${LPA.hear?"checked":""}> Hear strums</label></div>
+    <div class="stg-pick" id="stgPick" hidden></div>
     <div class="stg-beats" id="stgBeats">${Array.from({length:LPA.bpb},(_,i)=>`<i data-bt="${i}"></i>`).join("")}</div>
     <footer class="lyft"><button class="btn" data-stg="sec">⟲ Section</button><button class="btn" data-stg="prev">◀ Bar</button><button class="btn primary stg-go" id="stgGo" data-stg="go">▶ Play</button><button class="btn" data-stg="next">Bar ▶</button><span class="note" id="stgCount"></span></footer>`;
   document.getElementById("lyx").appendChild(h); stgRender(); stgUI(); lyWake();
@@ -1759,6 +1833,7 @@ async function stgStart(){
   const inBar0=((STG.base%LPA.bpb)+LPA.bpb)%LPA.bpb, startOff=pre? 0 : inBar0*beatMs/1000;
   src.start(t0, startOff%buf.duration); STG.src=src; STG.gain=g; STG.ctx=c; STG.tc0=t0 - (pre?0:0);
   STG.lastCt=c.currentTime; STG.lastPerf=performance.now(); STG.stall=0;
+  STG.tc0=t0; STG.hitCursor=STG.base; clearInterval(STG.timer); STG.timer=setInterval(stgScheduleStrums,60); stgScheduleStrums();
   const now=()=>{ const ct=c.currentTime, pn=performance.now();
     if(ct!==STG.lastCt){ STG.lastCt=ct; STG.lastPerf=pn; STG.stall=0; return ct; }
     const gap=(pn-STG.lastPerf)/1000; if(gap>0.35 && c.state==="running"){ return ct; }   // clock simply hasn't ticked over yet
@@ -1789,6 +1864,7 @@ function stgJump(i){ const was=STG.on; if(was) stgStop(); STG.i=Math.max(0,Math.
 document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-stg]"); if(!b) return; const a=b.dataset.stg;
   if(a==="close") return stgClose();
+  if(a==="strum") return stgPickOpen();
   if(a==="go"||a==="tap"){ if(a==="tap" && ev.target.closest("button,input,label")) return; if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; }
   if(a==="prev") return stgJump(STG.i-1); if(a==="next") return stgJump(STG.i+1);
   if(a==="sec"){ const sec=(STG.steps[STG.i]||{}).sec; let j=STG.i; while(j>0 && STG.steps[j-1].sec===sec) j--; if(j===STG.i && j>0){ const ps=STG.steps[j-1].sec; while(j>0 && STG.steps[j-1].sec===ps) j--; } return stgJump(j); }
@@ -3148,7 +3224,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1027";
+const APP_VERSION="2026-12-30.1035";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
