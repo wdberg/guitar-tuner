@@ -1410,7 +1410,10 @@ function fwPdfParse(pages, opts){
     const maxH=Math.max(...it.map(t=>t.h)); it.forEach(t=>{ if(t.h>=Math.max(14,maxH*0.9) && t.y>pg.h*0.75) t._skip=true; });
     const metaYs=it.filter(t=>t._skip).map(t=>t.y); const headTop=metaYs.length?Math.min(...metaYs)-4:pg.h-40;
     // first section heading y: anything above it on page 1 that isn't music is header
-    it.forEach(t=>{ const v=t.s.trim(); if(FOOT.test(v) || t.y<36 || /^\(?\d{1,2}\)?$/.test(v) || /^=\s*\d+$/.test(v) || /^(standard tuning|let ring|p\.?m\.?|h|p|full|1\/2)$/i.test(v)) t._skip=true; });
+    it.forEach(t=>{ const v=t.s.trim(); if(FOOT.test(v) || t.y<36 || /^\(?\d{1,2}\)?$/.test(v) || /^=\s*\d+$/.test(v) || /^(standard tuning|let ring)$/i.test(v)) t._skip=true; });
+    // tab markings (h, p, full, 1/2, P.M.) only when they sit on a line of markings, never inside a line of words ("the air was full of sound")
+    const TABMARK=/^(p\.?m\.?|h|p|full|1\/2)$/i;
+    it.forEach(t=>{ if(t._skip || !TABMARK.test(t.s.trim())) return; const words=it.filter(o=>o!==t && Math.abs(o.y-t.y)<1.6 && /[a-z]{2,}/i.test(o.s) && !TABMARK.test(o.s.trim())); if(!words.length) t._skip=true; });
     const heads=it.filter(t=>!t._skip && SEC.test(t.s.trim()) && t.h>=8 && /[A-Z]/.test(t.s) && t.s===t.s.toUpperCase());
     const firstHead=heads.length?Math.max(...heads.map(h=>h.y)):null;
     it.forEach(t=>{ if(!t._skip && t.y>headTop-2 && metaYs.length) t._skip=true; });
@@ -1712,13 +1715,20 @@ function stgBuild(){
         steps.push({...base, chords:ch||[], beats:bpb, line:li>=0?lines[li]:null, hl:-1, tab:tb, tabNext:tabBars[n+1]||"", tabLi:tabLis[n], bar:n+1, bars:N}); });
       return;
     }
-    let slot=0; const flat=[]; barsDef.forEach(b=>b.forEach(c=>flat.push(bpb/b.length)));
-    const secSteps=[];
+    let slot=0; const flat=[]; barsDef.forEach(b=>b.forEach(c=>flat.push({c, beats:bpb/b.length})));
+    // every chord placed on the words, in order, so a chord can hold for several bars of {chords:} (| A | A | Bm | Bm |)
+    const allCh=[]; sec.rows.forEach(r=>{ if(r.k==="line") r.w.forEach(w=>w.ch.forEach(x=>allCh.push(x.c))); });
+    const same=(x,y)=>String(x).replace(/\s+/g,"")===String(y).replace(/\s+/g,"");
+    let ci=0; const secSteps=[];
     sec.rows.forEach(r=>{
       if(r.k==="bars"){ stgBarsOf(r.t).forEach(b=>secSteps.push({...base, chords:b, beats:bpb, line:null, barsLine:r.t, barsLi:r.li})); return; }
       if(r.k!=="line") return;
       const chs=[]; r.w.forEach(w=>w.ch.forEach(x=>chs.push(x.c)));
-      chs.forEach((c,m)=>{ const beats=flat.length?flat[slot++%flat.length]:bpb; secSteps.push({...base, chords:[c], beats, line:r, hl:m}); });
+      chs.forEach((c,m)=>{ let beats=bpb;
+        if(flat.length){ const f=flat[slot%flat.length]; beats=f.beats; const aligned=same(f.c,c); slot++;
+          // hold the chord over the following bars that repeat it, unless the next chord on the words is the same chord again
+          const nxt=allCh[ci+1]; if(aligned) while(slot%flat.length!==0 && same(flat[slot%flat.length].c,c) && !(nxt!=null && same(nxt,c))){ beats+=flat[slot%flat.length].beats; slot++; } }
+        ci++; secSteps.push({...base, chords:[c], beats, line:r, hl:m}); });
     });
     secSteps.forEach((st,i)=>{ st.bar=i+1; st.bars=secSteps.length; steps.push(st); });
   });
@@ -3380,7 +3390,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1141";
+const APP_VERSION="2026-12-30.1206";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
