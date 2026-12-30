@@ -2056,11 +2056,40 @@ function lyDur(){ const d=String(LY.s.d||"").match(/^(\d+):(\d\d)$/); return d? 
 function lyStopScroll(){ if(LY.scroll){ cancelAnimationFrame(LY.scroll.raf); LY.scroll=null; } const g=document.getElementById("lyGo"); if(g) g.textContent="▶ Auto-scroll"; }
 function lyStartScroll(){
   const el=document.getElementById("lyScroll"); if(!el) return;
+  if(lyTimedScroll(el)) return;
   const dist=Math.max(200, el.scrollHeight - el.clientHeight*1.6), pps=dist/Math.max(60,lyDur()-15);
   const S=LY.scroll={pos:el.scrollTop,last:performance.now(),raf:0,pps};
   const step=now=>{ if(LY.scroll!==S) return; const dt=Math.min(0.1,(now-S.last)/1000); S.last=now; S.pos+=S.pps*LY.speed*dt; el.scrollTop=S.pos;
     if(el.scrollTop+el.clientHeight>=el.scrollHeight-2){ lyStopScroll(); return; } S.raf=requestAnimationFrame(step); };
   S.raf=requestAnimationFrame(step); const g=document.getElementById("lyGo"); if(g) g.textContent="❚❚ Pause";
+}
+// Auto-scroll in time with the sheet: the same bars and tempo as the play-along, silent, the line you're on kept a third of the way down
+function lyTimedScroll(el){
+  const root=document.querySelector("#lyx .lysheet.play"); if(!root) return false;
+  const keepI=STG.i, keepView=STG.view; sheetPrep(); const steps=STG.steps; STG.i=keepI; STG.view=keepView; if(!steps.length) return false;
+  const base=el.getBoundingClientRect().top - el.scrollTop;
+  const pick=st=>{ const q=li=>[...root.querySelectorAll(`[data-li="${li}"]`)].find(e=>e.offsetParent);
+    return (st.tabLi!=null && q(st.tabLi)) || (st.barsLi!=null && q(st.barsLi)) || (st.line && st.line.li!=null && q(st.line.li)) || null; };
+  // a y position for every step: spread the steps that share one line or bar row across its height
+  const els=steps.map(pick); const ys=[]; let i=0;
+  while(i<steps.length){ let j=i; while(j+1<steps.length && els[j+1]===els[i]) j++; const e=els[i];
+    if(e){ const r=e.getBoundingClientRect(), top=r.top-base, n=j-i+1; for(let k=i;k<=j;k++) ys[k]=top + (n>1 ? r.height*(k-i)/n*0.6 : 0); }
+    else for(let k=i;k<=j;k++) ys[k]=null;
+    i=j+1; }
+  for(let k=0;k<ys.length;k++) if(ys[k]==null) ys[k]= k? ys[k-1] : 0;
+  const beats=steps.map(st=>st.beats||LPA.bpb), start=[]; let tot=0; beats.forEach(b=>{ start.push(tot); tot+=b; });
+  const read=el.clientHeight*0.3;
+  // start from the line at the reading position (or the top)
+  let si=ys.findIndex(y=>y>=el.scrollTop+read-4); if(si<0) si=0; if(el.scrollTop<4) si=0;
+  const S=LY.scroll={raf:0, last:performance.now(), beat:start[si], timed:true};
+  const yAt=b=>{ let k=0; while(k+1<start.length && start[k+1]<=b) k++; const f=Math.min(1,(b-start[k])/beats[k]); const y0=ys[k], y1=k+1<ys.length?ys[k+1]:ys[k]; return y0+(y1-y0)*f; };
+  const step=now=>{ if(LY.scroll!==S) return; const dt=Math.min(0.1,(now-S.last)/1000); S.last=now;
+    S.beat+=dt*(LPA.bpm||80)/60*LY.speed;
+    if(S.beat>=tot){ lyStopScroll(); return; }
+    el.scrollTop=Math.max(0,yAt(S.beat)-read);
+    S.raf=requestAnimationFrame(step); };
+  S.raf=requestAnimationFrame(step); const g=document.getElementById("lyGo"); if(g) g.textContent="❚❚ Pause";
+  return true;
 }
 async function lyWake(){ try{ if("wakeLock" in navigator && !LY.wake){ LY.wake=await navigator.wakeLock.request("screen"); LY.wake.addEventListener("release",()=>{ LY.wake=null; }); } }catch(e){} }
 function lyTap(li,wi){
@@ -3406,7 +3435,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1443";
+const APP_VERSION="2026-12-30.1452";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
