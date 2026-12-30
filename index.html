@@ -1947,7 +1947,7 @@ function sheetMark(){
 function sheetPrep(){ const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
   STG.defs={}; lyParse(LY.text).forEach(r=>{ if(r.k==="define"){ const m=r.t.match(/^(\S+)\s+([x0-9]{6})/i); if(m) STG.defs[m[1]]=m[2]; } });
   STG.steps=stgBuild(); if(STG.i>=STG.steps.length) STG.i=0; STG.view="sheet"; }
-function sheetToggle(){ if(STG.on && STG.view==="sheet"){ stgStop(); lyPaUI(); return; } lyStopScroll(); sheetPrep(); if(!STG.steps.length){ toast("Add chords to the sheet first"); return; } audioUnlock(); stgStart().then(()=>lyPaUI()); }
+function sheetToggle(){ if(STG.starting) return; if(STG.on && STG.view==="sheet"){ stgStop(); lyPaUI(); return; } lyStopScroll(); sheetPrep(); if(!STG.steps.length){ toast("Add chords to the sheet first"); return; } audioUnlock(); stgStart().then(()=>lyPaUI()); }
 document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-sp]"); if(b){ const a=b.dataset.sp;
     if(a==="go") return sheetToggle();
@@ -1977,11 +1977,16 @@ function stgOpen(){ if(STG.on && STG.view==="sheet") stgStop(); sheetClear(); ST
   document.getElementById("lyx").appendChild(h); stgRender(); stgUI(); lyWake();
 }
 function stgClose(){ stgStop(); const h=document.getElementById("stg"); if(h) h.remove(); STG.view="sheet"; lyPaUI(); }
-function audioUnlock(){ try{ const c=ac(); if(!c) return; const b=c.createBuffer(1,1,22050), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(0); if(c.state!=="running") c.resume(); }catch(e){} }
+function audioUnlock(){ try{ // iPhone: a sound engine knocked out by a call, Siri, another app or the tuner can only be rebuilt inside the tap itself
+  if(actx && (actx.state==="interrupted"||actx.state==="closed")){ try{ actx.close(); }catch(e){} actx=null; }
+  const c=ac(); if(!c) return; const b=c.createBuffer(1,1,22050), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(0); if(c.state!=="running") c.resume(); }catch(e){} }
 async function stgStart(){
-  if(!STG.steps.length) return;
+  if(!STG.steps.length || STG.starting) return; STG.starting=true; const gb=document.getElementById("stgGo"), sb=document.getElementById("spGo"); [gb,sb].forEach(x=>{ if(x) x.textContent="Starting…"; });
+  try{ await stgStart2(); } finally { STG.starting=false; if(!STG.on){ stgUI(); try{ lyPaUI(); }catch(e){} } }
+}
+async function stgStart2(){
   let c=ac(); let ok=c && await wakeAudio(c);
-  if(!ok && c && (c.state==="interrupted"||c.state==="closed"||c.state==="suspended")){ try{ c.close(); }catch(e){} actx=null; c=ac(); audioUnlock(); ok=await wakeAudio(c); }
+  if(!ok && c && (c.state==="interrupted"||c.state==="closed"||c.state==="suspended")){ try{ c.close(); }catch(e){} actx=null; c=ac(); audioUnlock(); ok=await wakeAudio(c,700); }
   STG.silent=!ok; STG.wallOff=null;
   if(STG.silent) toast("No sound from your device yet: playing along silently. Check the volume, then press Stop and Play to try the sound again.");
   STG.on=true; const beatMs=60000/LPA.bpm, pre=LPA.count?LPA.bpb:0; STG.pre=pre; STG.beatMs=beatMs;
@@ -2041,7 +2046,7 @@ document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-stg]"); if(!b) return; const a=b.dataset.stg;
   if(a==="close") return stgClose();
   if(a==="strum") return stgPickOpen();
-  if(a==="go"||a==="tap"){ if(a==="tap" && ev.target.closest("button,input,label")) return; if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; }
+  if(a==="go"||a==="tap"){ if(a==="tap" && ev.target.closest("button,input,label")) return; if(STG.starting) return; if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; }
   if(a==="prev") return stgJump(STG.i-1); if(a==="next") return stgJump(STG.i+1);
   if(a==="sec"){ const sec=(STG.steps[STG.i]||{}).sec; let j=STG.i; while(j>0 && STG.steps[j-1].sec===sec) j--; if(j===STG.i && j>0){ const ps=STG.steps[j-1].sec; while(j>0 && STG.steps[j-1].sec===ps) j--; } return stgJump(j); }
   if(a==="+5"||a==="-5"){ audioUnlock(); LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} const was=STG.on; if(was){ stgStop(); stgStart(); } stgUI(); }
@@ -2093,7 +2098,7 @@ document.addEventListener("click", ev=>{
   if(a==="slower"||a==="faster"){ LY.speed=Math.max(0.4,Math.min(2.5,+(LY.speed*(a==="faster"?1.15:1/1.15)).toFixed(2))); const sp=document.getElementById("lySpd"); if(sp) sp.textContent=Math.round(LY.speed*100)+"%"; return; }
   if(a==="top"){ lyStopScroll(); const el=document.getElementById("lyScroll"); if(el) el.scrollTop=0; return; }
 });
-document.addEventListener("keydown", ev=>{ if(document.getElementById("stg")){ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); stgClose(); return; } if(ev.key===" "){ ev.preventDefault(); if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; } if(ev.key==="ArrowRight"){ stgJump(STG.i+1); return; } if(ev.key==="ArrowLeft"){ stgJump(STG.i-1); return; } }
+document.addEventListener("keydown", ev=>{ if(document.getElementById("stg")){ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); stgClose(); return; } if(ev.key===" "){ ev.preventDefault(); if(STG.starting) return; if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; } if(ev.key==="ArrowRight"){ stgJump(STG.i+1); return; } if(ev.key==="ArrowLeft"){ stgJump(STG.i-1); return; } }
   if(LY.mode && ev.key==="Escape"){ ev.stopImmediatePropagation(); const c=document.querySelector('#lyx [data-ly="close"]'); if(c) c.click(); } else if(LY.mode==="play" && ev.key===" " && ev.target===document.body){ ev.preventDefault(); LY.scroll?lyStopScroll():lyStartScroll(); } }, true);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && LY.mode==="play") lyWake(); });
 document.addEventListener("click", ev=>{ if(!ev.target.closest("[data-lyhelp]")) return; ev.preventDefault();
@@ -3125,9 +3130,9 @@ const PA={ex:null,bpm:60,running:false,t0:0,raf:null,ev:[],lastDet:0,listen:true
 function paData(){ return docs.pa || {best:{},chords:{},hist:[]}; }
 function starsFor(acc){ return acc>=90?3:acc>=70?2:acc>=45?1:0; }
 function starStr(n){ return "★".repeat(n)+"☆".repeat(3-n); }
-async function wakeAudio(ctx){
+async function wakeAudio(ctx,ms){
   if(ctx.state==="running") return true;
-  try{ await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,1800))]); }catch(e){}
+  try{ await Promise.race([ctx.resume(), new Promise(r=>setTimeout(r,ms||1400))]); }catch(e){}
   return ctx.state==="running";
 }
 async function paStart(id,bpm){
@@ -3401,7 +3406,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1428";
+const APP_VERSION="2026-12-30.1443";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
