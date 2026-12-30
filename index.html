@@ -1299,6 +1299,7 @@ function lyMonoHTML(r){
   r.w.forEach((w,i)=>{ if(i) text+=" "; const base=text.length;
     w.ch.forEach(x=>{ let col=base+x.pos; if(len && col<len+1) col=len+1; html+=" ".repeat(col-len)+`<span class="mc">${esc(x.c)}</span>`; len=col+x.c.length; });
     text+=w.t; });
+  if(!text.trim()) return `<pre class="lymono">${len?`<b>${html}</b>`:""}</pre>`;
   return `<pre class="lymono">${len?`<b>${html}</b>\n`:""}${esc(text)}</pre>`;
 }
 function lyLineText(r){
@@ -1733,8 +1734,12 @@ function stgOpen(){
   document.getElementById("lyx").appendChild(h); stgRender(); stgUI(); lyWake();
 }
 function stgClose(){ stgStop(); const h=document.getElementById("stg"); if(h) h.remove(); }
+function audioUnlock(){ try{ const c=ac(); if(!c) return; const b=c.createBuffer(1,1,22050), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(0); if(c.state!=="running") c.resume(); }catch(e){} }
 async function stgStart(){
-  if(!STG.steps.length) return; try{ const c=ac(); if(c.state!=="running") await c.resume(); }catch(e){}
+  if(!STG.steps.length) return;
+  let c=ac(); let ok=c && await wakeAudio(c);
+  if(!ok && c && (c.state==="interrupted"||c.state==="closed"||c.state==="suspended")){ try{ c.close(); }catch(e){} actx=null; c=ac(); audioUnlock(); ok=await wakeAudio(c); }
+  if(!ok){ const cnt=document.getElementById("stgCount"); toast("Tap Play again to start the click"); return; }
   STG.on=true; const beatMs=60000/LPA.bpm, pre=LPA.count?LPA.bpb:0; STG.pre=pre; STG.beatMs=beatMs;
   STG.stepStart=[]; let b=0; STG.steps.forEach((st,i)=>{ STG.stepStart.push(b); b+=st.beats; }); STG.total=b;
   STG.base=STG.stepStart[STG.i]; STG.t0=performance.now()+150; STG.nextBeat=0; STG.cur=STG.i;
@@ -1767,10 +1772,10 @@ function stgJump(i){ const was=STG.on; if(was) stgStop(); STG.i=Math.max(0,Math.
 document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-stg]"); if(!b) return; const a=b.dataset.stg;
   if(a==="close") return stgClose();
-  if(a==="go"||a==="tap"){ if(a==="tap" && ev.target.closest("button,input,label")) return; STG.on?stgStop():stgStart(); return; }
+  if(a==="go"||a==="tap"){ if(a==="tap" && ev.target.closest("button,input,label")) return; if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; }
   if(a==="prev") return stgJump(STG.i-1); if(a==="next") return stgJump(STG.i+1);
   if(a==="sec"){ const sec=(STG.steps[STG.i]||{}).sec; let j=STG.i; while(j>0 && STG.steps[j-1].sec===sec) j--; if(j===STG.i && j>0){ const ps=STG.steps[j-1].sec; while(j>0 && STG.steps[j-1].sec===ps) j--; } return stgJump(j); }
-  if(a==="+5"||a==="-5"){ LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} const was=STG.on; if(was){ stgStop(); stgStart(); } stgUI(); }
+  if(a==="+5"||a==="-5"){ audioUnlock(); LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} const was=STG.on; if(was){ stgStop(); stgStart(); } stgUI(); }
 });
 
 function lyDur(){ const d=String(LY.s.d||"").match(/^(\d+):(\d\d)$/); return d? (+d[1]*60 + +d[2]) : 210; }
@@ -1819,7 +1824,7 @@ document.addEventListener("click", ev=>{
   if(a==="slower"||a==="faster"){ LY.speed=Math.max(0.4,Math.min(2.5,+(LY.speed*(a==="faster"?1.15:1/1.15)).toFixed(2))); const sp=document.getElementById("lySpd"); if(sp) sp.textContent=Math.round(LY.speed*100)+"%"; return; }
   if(a==="top"){ lyStopScroll(); const el=document.getElementById("lyScroll"); if(el) el.scrollTop=0; return; }
 });
-document.addEventListener("keydown", ev=>{ if(document.getElementById("stg")){ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); stgClose(); return; } if(ev.key===" "){ ev.preventDefault(); STG.on?stgStop():stgStart(); return; } if(ev.key==="ArrowRight"){ stgJump(STG.i+1); return; } if(ev.key==="ArrowLeft"){ stgJump(STG.i-1); return; } }
+document.addEventListener("keydown", ev=>{ if(document.getElementById("stg")){ if(ev.key==="Escape"){ ev.stopImmediatePropagation(); stgClose(); return; } if(ev.key===" "){ ev.preventDefault(); if(!STG.on) audioUnlock(); STG.on?stgStop():stgStart(); return; } if(ev.key==="ArrowRight"){ stgJump(STG.i+1); return; } if(ev.key==="ArrowLeft"){ stgJump(STG.i-1); return; } }
   if(LY.mode && ev.key==="Escape"){ ev.stopImmediatePropagation(); const c=document.querySelector('#lyx [data-ly="close"]'); if(c) c.click(); } else if(LY.mode==="play" && ev.key===" " && ev.target===document.body){ ev.preventDefault(); LY.scroll?lyStopScroll():lyStartScroll(); } }, true);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && LY.mode==="play") lyWake(); });
 document.addEventListener("click", ev=>{ if(!ev.target.closest("[data-lyhelp]")) return; ev.preventDefault();
@@ -3126,7 +3131,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.0849";
+const APP_VERSION="2026-12-30.0940";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
