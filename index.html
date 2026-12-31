@@ -1491,6 +1491,7 @@ async function pdfToSheet(blob){
 }
 async function lyImportPdf(blob, name){
   const ta=document.getElementById("lyTxt"), st=document.getElementById("lyImpMsg"); if(st) st.textContent="Reading your PDF…";
+  try{ await pdfLib(); }catch(e){ if(st) st.textContent="The PDF reader couldn't load. Check you're online, then try again."; return; }
   try{ const txt=await pdfToSheet(blob); const secs=(txt.match(/^\[/gm)||[]).length, words=txt.split("\n").filter(l=>l.trim() && !/^[\[{|]/.test(l)).length;
     if(!secs && words<3){ if(st) st.textContent="I couldn't find any chords or words in that PDF. If it's a scan or the music is drawn as pictures, it can't be read. Send it to Claude to convert instead."; return; }
     if(ta){ ta.value=txt; LY.text=txt; } try{ await pdfPut(LY.s.id,{name:name||"sheet.pdf",size:blob.size,type:"application/pdf",blob,added:Date.now()}); }catch(e){}
