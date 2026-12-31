@@ -1,9 +1,10 @@
 // Fretwise offline cache: the app opens fast and works on a poor connection.
+// Other apps on the same address keep theirs, so only old Fretwise copies are cleared.
 // Pages are fetched fresh when online (so updates arrive); the song list and icons come from the cache first.
 const CACHE = "fretwise-v3";
 const CORE = ["./", "index.html", "tuner/", "songs.json", "manifest.json", "icon-180.png", "icon-512.png", "icon.svg"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("fretwise-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
