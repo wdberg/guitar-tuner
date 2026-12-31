@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'); const C=require('./cases.js'); const fs=require('fs');
+const {chromium}=require('playwright'); const C=require('./cases.js');
 const BASE='http://localhost:8770/';
 const results=[]; let fails=0;
 function ok(name,cond,info){ results.push(`${cond?'PASS':'FAIL'} ${name}${info?' — '+info:''}`); if(!cond) fails++; }
@@ -50,6 +50,5 @@ for(const [w,dev] of [[390,'phone'],[1024,'tablet']]){
  }
 }
 await b.close();
-fs.writeFileSync('/home/claude/qa/results.txt',results.join('\n'));
 console.log(results.filter(r=>r.startsWith('FAIL')).join('\n')||'ALL PASS'); console.log('fails',fails,'of',results.length);
 })();

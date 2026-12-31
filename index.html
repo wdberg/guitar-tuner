@@ -463,7 +463,6 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 .stg-opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
 .stg-strumbar{display:flex;justify-content:center;align-items:center;gap:12px;padding:4px 10px 0;flex-wrap:wrap}
 .stg-pick{margin:6px 12px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:46vh;overflow:auto}
-.stg-choices{display:flex;flex-direction:column;gap:6px}.stg-choices .btn{justify-content:flex-start;text-align:left}
 .stg-beats{display:flex;justify-content:center;gap:10px;padding:8px}.stg-beats i{width:14px;height:14px;border-radius:50%;background:var(--line);transition:background .05s}.stg-beats i:first-child{width:18px;height:18px}.stg-beats i.on{background:var(--accent)}
 #stg .lyhd{flex-wrap:wrap}#stg .lyft{gap:6px;flex-wrap:nowrap}
 @media (max-width:600px){#stg .lyhd>.row{width:100%;justify-content:center}#stg .lyttl span{display:none}#stg .lyft .btn{padding-left:10px;padding-right:10px}#stg .stg-go{min-width:96px}#stgCount{display:none}}
@@ -471,7 +470,6 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 .lypa{border-top:1px solid var(--line);padding-bottom:6px!important}
 .lypa-tempo{display:inline-flex;align-items:center;gap:6px}.lypa-tempo b{font:800 18px var(--f-mono);min-width:2.2em;text-align:center}
 .lypa-tog{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
-#lpaBeat{min-width:5.5em;font-family:var(--f-mono)}
 .lyseg b.lynow,.mc.lynow,.lybars b.lynow{background:var(--accent);color:#fff!important;border-radius:5px;padding:0 .2em;box-shadow:0 0 0 3px var(--accent-soft)}
 .lyseg b,.mc,.lybars b{transition:background .08s;cursor:pointer}
 @media print{.lypa{display:none!important}}
@@ -627,6 +625,7 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 (() => {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isoD=d=>{ const z=new Date(d.getTime()-d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };   // the date where you are, not in London
 const PRI = ["High","Medium","Backlog"];
 const STATUSES = ["Backlog","Learning","Comfortable","Performance Ready","Mastered"];
 const DIFFS = ["Beginner","Easy","Moderate","Hard"];
@@ -642,7 +641,7 @@ const STEPS = [
 ];
 
 /* ---------- chord shapes (low E to high E) ---------- */
-const SHAPES = {Dadd11:"x54030",Am6:"x02212",Em6:"022020",Dm6:"xx0201","G/B":"x20003","D/F#":"200232","C/G":"332010","C/E":"032010","C/B":"x20010","Am/G":"3x2210","G/F#":"200033","F/C":"x33211","A/C#":"x4222x","D/A":"x00232","Em/D":"xx0000","E/G#":"4x2100","Am/E":"002210","F/A":"x03211","Fmaj7/E":"0x3210",C:"x32010",D:"xx0232",E:"022100",G:"320003",A:"x02220",Am:"x02210",Em:"022000",Dm:"xx0231",F:"133211",
+const SHAPES = {Dadd11:"x54030",Am6:"x02212",Em6:"022020",Dm6:"xx0201","G/B":"x20003","D/F#":"200232","C/G":"332010","C/E":"032010","C/B":"x20010","G/F#":"2x0033","F/C":"x33211","A/C#":"x4222x","D/A":"x00232","Em/D":"xx0000","E/G#":"4x2100","Am/E":"002210","F/A":"x03211","Fmaj7/E":"0x3210",C:"x32010",D:"xx0232",E:"022100",G:"320003",A:"x02220",Am:"x02210",Em:"022000",Dm:"xx0231",F:"133211",
  B7:"x21202",E7:"020100",A7:"x02020",D7:"xx0212",G7:"320001",C7:"x32310",Cmaj7:"x32000",Fmaj7:"xx3210",Am7:"x02010",
  Em7:"022030",Dsus4:"xx0233",Dsus2:"xx0230",Asus2:"x02200",Asus4:"x02230",Cadd9:"x32033",A7sus4:"x02033",
  Bm:"x24432",Bm7:"x20202","F#m":"244222","C#m":"x46654",B:"x24442",Bb:"x13331","D/F#":"200232","G/B":"x20003",
@@ -682,7 +681,7 @@ let backend = "local", db=null, uid=null;
 const LS_KEY="ilgl-state-v1";
 try{ Object.assign(docs, JSON.parse(localStorage.getItem(LS_KEY)||"{}")); }catch(e){}
 
-function clean(t){ return String(t).split(" - ")[0].replace(/\s*[\(\[][^)\]]*[\)\]]/g,"").trim(); }
+function clean(t){ return String(t).split(" - ")[0].replace(/\s*[\(\[][^)\]]*[\)\]]/g,"").trim() || String(t).trim(); }
 function firstArtist(a){ return String(a).split(",")[0].trim(); }
 function link(kind, s){
   const q = encodeURIComponent(clean(s.t)+" "+firstArtist(s.a));
@@ -714,11 +713,11 @@ function allSongs(){ return customSongs().concat(SONGS); }
 function find(id){ return byId.get(String(id)) || customSongs().find(s=>s.id===id); }
 
 /* ---------- persistence ---------- */
-const queue = {};
+const queue = {}; let manySaves=false;   // true while restoring, so the page is redrawn once rather than for every song
 async function save(key, obj){
   if(obj===null){ delete docs[key]; syncTomb(key); } else { obj._t = Date.now(); docs[key] = obj; syncUntomb(key); }
   syncSoon();
-  renderAll();
+  if(!manySaves) renderAll();
   if(backend==="db"){
     const run = async () => {
       try{
@@ -928,7 +927,7 @@ function filtered(){
     case "df": return e.df?DIFFS.indexOf(e.df):9; case "st": return -STATUSES.indexOf(e.status);
     case "k": return String(e.k||"~"); default: return null; } };
   if(key==="ready") list.sort((a,b)=>{ const ea=eff(a),eb=eff(b);
-      return (b.custom-a.custom)||(eb.sheet-ea.sheet)||(a.pri-b.pri)||(b.pop-a.pop); });
+      return (!!b.custom-!!a.custom)||(eb.sheet-ea.sheet)||(a.pri-b.pri)||(b.pop-a.pop); });
   else list.sort((a,b)=>{ const x=val(a),y=val(b); return (x<y?-1:x>y?1:0)*d; });
   return list;
 }
@@ -1071,13 +1070,9 @@ function logEntries(){
 }
 function renderLog(){
   const es = logEntries();
-  const today = new Date(); const iso = d => d.toISOString().slice(0,10);
-  const wk = new Date(today); wk.setDate(today.getDate()-6);
-  const week = es.filter(e=>e.date>=iso(wk)).reduce((a,e)=>a+e.min,0);
-  const total = es.reduce((a,e)=>a+e.min,0);
-  const days = new Set(es.map(e=>e.date)); let streak=0; const d=new Date(today);
-  if(!days.has(iso(d))) d.setDate(d.getDate()-1);
-  while(days.has(iso(d))){ streak++; d.setDate(d.getDate()-1); }
+  const wk = new Date(); wk.setDate(wk.getDate()-6);
+  const week = es.filter(e=>e.date>=isoD(wk)).reduce((a,e)=>a+e.min,0);
+  const total = es.reduce((a,e)=>a+e.min,0), streak = streakNow();
   $("#logStats").innerHTML = `<div><b>${week}</b> min<br><span class="note">last 7 days</span></div><div><b>${streak}</b> day${streak===1?"":"s"}<br><span class="note">current streak</span></div><div><b>${(total/60).toFixed(1)}</b> hrs<br><span class="note">all time</span></div><div><b>${es.length}</b><br><span class="note">sessions logged</span></div>`;
   $("#logList").innerHTML = es.length ? es.slice(0,60).map(e=>`<div class="logitem"><span class="d">${esc(e.date)}</span><div><b>${esc(e.focus)}</b>${e.song?` · ${esc(e.song)}`:""}${e.note?`<div class="note">${esc(e.note)}</div>`:""}</div><span class="m">${e.min}m <button class="btn sm ghost" data-dellog="${e._k}|${e._i}" aria-label="Delete session">×</button></span></div>`).join("")
     : `<div class="empty" style="padding:14px">No sessions yet. Log today's practice above, or use "Log practice" on any song.</div>`;
@@ -1177,9 +1172,10 @@ function openSong(id){
     patchSong(s,patch);
   });
   $("#quickLog").onsubmit = ev => { ev.preventDefault();
-    addLog({date:new Date().toISOString().slice(0,10),min:Math.max(1,+$("#qlMin").value||15),focus:$("#qlFocus").value,song:clean(s.t),songId:String(s.id),note:""}); };
+    addLog({date:isoD(new Date()),min:Math.max(1,+$("#qlMin").value||15),focus:$("#qlFocus").value,song:clean(s.t),songId:String(s.id),note:""}); };
   $("#editForm").onsubmit = ev => { ev.preventDefault();
-    patchSong(s,{genre:$("#edGenre").value,k:$("#edK").value.trim(),capo:String(+$("#edCapo").value||0),df:$("#edDf").value,ch:$("#edCh").value,strum:$("#edStrum").value.trim(),notes:$("#edNotes").value});
+    const vals={genre:$("#edGenre").value,k:$("#edK").value.trim(),capo:String(+$("#edCapo").value||0),df:$("#edDf").value,ch:$("#edCh").value,strum:$("#edStrum").value.trim(),notes:$("#edNotes").value};
+    ev.target.reset(); patchSong(s,vals);
     toast("Saved"); };
   const del = $("#delCustom");
   if(del) del.onclick = () => {
@@ -1187,7 +1183,7 @@ function openSong(id){
     $("#delYes").onclick = () => { save(s.id,null); closeSheet(); toast("Song removed"); };
   };
 }
-/* ---------- lyric + chord sheets (the person's own pasted words, kept on their devices only) ---------- */
+/* ---------- lyric + chord sheets (the person's own pasted words: on their devices, and in their own sync if it's on) ---------- */
 const LY_CHORD=/^(?:N\.?C\.?|[A-G](?:#|b)?(?:maj|min|mi|m|M|dim|aug|sus|add|\+|°|ø)?(?:6\/9|\d*)(?:\(?(?:sus|add|maj|no|b|#)?\d+\)?)*(?:\/[A-G](?:#|b)?)?)$/;
 const lyNorm=t=>String(t).replace(/♯/g,"#").replace(/♭/g,"b");
 const lyUnparen=t=>t.replace(/^\((.*)\)$/,"$1");
@@ -1493,6 +1489,7 @@ async function pdfToSheet(blob){
 }
 async function lyImportPdf(blob, name){
   const ta=document.getElementById("lyTxt"), st=document.getElementById("lyImpMsg"); if(st) st.textContent="Reading your PDF…";
+  try{ await pdfLib(); }catch(e){ if(st) st.textContent="The PDF reader couldn't load. Check you're online, then try again."; return; }
   try{ const txt=await pdfToSheet(blob); const secs=(txt.match(/^\[/gm)||[]).length, words=txt.split("\n").filter(l=>l.trim() && !/^[\[{|]/.test(l)).length;
     if(!secs && words<3){ if(st) st.textContent="I couldn't find any chords or words in that PDF. If it's a scan or the music is drawn as pictures, it can't be read. Send it to Claude to convert instead."; return; }
     if(ta){ ta.value=txt; LY.text=txt; } try{ await pdfPut(LY.s.id,{name:name||"sheet.pdf",size:blob.size,type:"application/pdf",blob,added:Date.now()}); }catch(e){}
@@ -1536,7 +1533,7 @@ function lySongPanel(s,e){ setTimeout(()=>pdfFill(s.id),0);
     <div class="row" style="margin-top:10px"><button class="btn primary" data-ly="play">▶ Play along with words</button><button class="btn" data-ly="place">Place chords</button><button class="btn ghost" data-ly="text">Edit text</button></div>
     <div class="row" style="margin-top:8px" data-pdfslot="${s.id}"></div></div>`;
   return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
-    <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved only on your devices.</p>
+    <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved with your own progress and isn't shared.</p>
     <ol class="note" style="margin:0 0 10px;padding-left:20px"><li>Tap <b>Find the lyrics</b> and copy the words from that page.</li><li>Tap <b>Make a chord sheet</b> and paste them in.</li><li>Tap a chord, then tap the word you change on. Repeat, then tap <b>Done</b>.</li></ol>
     <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn" href="${link("tabs",s)}" target="_blank" rel="noopener">Find tabs</a></div>
     <div class="row" style="margin-top:8px" data-pdfslot="${s.id}"></div>
@@ -1545,7 +1542,7 @@ function lySongPanel(s,e){ setTimeout(()=>pdfFill(s.id),0);
 /* ----- full-screen editor / player ----- */
 const LY={s:null,text:"",mode:"",sel:"",undo:[],scroll:null,speed:1,size:+(localStorage.getItem("fw-ly-size")||19),wake:null};
 function lyHost(){ let h=document.getElementById("lyx"); if(!h){ h=document.createElement("div"); h.id="lyx"; document.body.appendChild(h); } return h; }
-function lyClose(){ stgClose(); if(LPA.on) lyPaStop(true); document.body.classList.remove("lyprint"); lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
+function lyClose(){ stgClose(); document.body.classList.remove("lyprint"); lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
 function lyPalette(){
   const e=eff(LY.s), base=[...new Set([...chordsIn(e.ch), ...lyChordsUsed(LY.text)])];
   if(LY.sel && LY.sel!=="__erase" && !base.includes(LY.sel)) base.push(LY.sel);
@@ -1602,84 +1599,27 @@ function lyDraw(){
   } else document.body.classList.remove("lyprint");
 }
 /* ----- play-along: metronome + the chord to play lit up in time ----- */
-const LPA={on:false,bpm:0,bpb:4,click:true,count:true,tl:[],i:0,t0:0,beatMs:500,timer:null,raf:0,next:0,startAt:0};
+const LPA={bpm:0,bpb:4,click:true,count:true};   // tempo, beats in a bar and what to hear
 function lyTempo(){ const m=lyMeta(LY.text,eff(LY.s)), t=(m.tempo||"")+" "+((lyParse(LY.text).find(r=>r.k==="time")||{}).t||"");
   const bpm=+(t.match(/(\d{2,3})\s*bpm/i)||t.match(/^\s*(\d{2,3})\b/)||[])[1]||80, ts=(t.match(/(\d+)\s*\/\s*(\d+)/)||[]); return {bpm, bpb:+ts[1]||4}; }
-function lyBuildTimeline(){
-  const root=document.querySelector("#lyx .lysheet.play"); if(!root) return [];
-  const rows=lyParse(LY.text), secBars=[]; let cur=null;
-  rows.forEach(r=>{ if(r.k==="sec"){ cur=[]; secBars.push(cur); } else if(r.k==="chords"){ if(!cur){ cur=[]; secBars.push(cur); } lyBarsSeq(r.t).forEach(x=>cur.push(x)); } });
-  const bpb=LPA.bpb, tl=[]; let si=-1;
-  root.querySelectorAll(".lysect").forEach(sec=>{
-    if(sec.querySelector(".lysec")) si++; const seq=(secBars[Math.max(0,si)]||[]); let k=0;
-    sec.querySelectorAll(".lyrows > .lyflow, .lyrows > .lybars").forEach(el=>{
-      if(el.classList.contains("lybars")){
-        const reps=+((el.textContent.match(/x\s*(\d+)/i)||[])[1]||1);
-        const bars=el.innerHTML.split(/<i>\|<\/i>/).map(h=>{ const d=document.createElement("div"); d.innerHTML=h; return [...d.querySelectorAll("b")]; }).filter(b=>b.length);
-        const all=[...el.querySelectorAll("b")]; let idx=0; const flat=bars.map(b=>b.map(()=>all[idx++]));
-        for(let r=0;r<reps;r++) flat.forEach(bar=>bar.forEach(b=>tl.push({els:[b],beats:bpb/bar.length})));
-        return;
-      }
-      const flowB=[...el.querySelectorAll(".lyseg b")].filter(b=>b.textContent.trim() && b.textContent!=="\u200b");
-      const mono=el.nextElementSibling && el.nextElementSibling.classList.contains("lymono") ? [...el.nextElementSibling.querySelectorAll(".mc")] : [];
-      flowB.forEach((b,j)=>{ const beats = seq.length ? seq[k++ % seq.length] : bpb; tl.push({els:[b, mono[j]].filter(Boolean), beats}); });
-    });
-  });
-  return tl;
-}
-function lyBarsSeq(t){ const out=[]; const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c && lyIsChord(c))).filter(b=>b.length);
-  for(let r=0;r<reps;r++) bars.forEach(b=>b.forEach(()=>out.push(LPA.bpb/b.length))); return out; }
 function lyPaUI(){ const t=document.getElementById("lyPaBar"); if(!t) return;
   const on=STG.on && STG.view==="sheet";
   t.innerHTML=`<div class="sp-row"><button class="btn ${on?"":"primary"}" data-sp="go" id="spGo">${on?"■ Stop":"▶ Play"}</button>
       <span class="lypa-tempo"><button class="btn sm" data-sp="-5" aria-label="Slower">−</button><b id="spBpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-sp="+5" aria-label="Faster">+</button></span>
       <span class="note" id="spBeat"></span><button class="btn sm" data-lpa="stage">Hands-free view</button></div>
-    <div class="sp-row">${bandToggles()}</div>`; return;
-  t.innerHTML=`<button class="btn ${LPA.on?"":"primary"}" data-lpa="go">${LPA.on?"■ Stop":"▶ Play along"}</button>
-    <span class="lypa-tempo"><button class="btn sm" data-lpa="-5" aria-label="Slower">−</button><b id="lpaBpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-lpa="+5" aria-label="Faster">+</button></span>
-    <label class="lypa-tog"><input type="checkbox" data-lpa="click" ${LPA.click?"checked":""}> Click</label><label class="lypa-tog"><input type="checkbox" data-lpa="count" ${LPA.count?"checked":""}> Count-in</label>
-    <span class="note" id="lpaBeat"></span>`; }
-function lyPaClick(when, accent){ try{ const c=ac(), o=c.createOscillator(), g=c.createGain(); o.frequency.value=accent?1600:1000; g.gain.setValueAtTime(0.0001,when); g.gain.exponentialRampToValueAtTime(accent?0.5:0.28,when+0.002); g.gain.exponentialRampToValueAtTime(0.0001,when+0.05); o.connect(g).connect(c.destination); o.start(when); o.stop(when+0.06); }catch(e){} }
-function lyPaMark(i){ document.querySelectorAll("#lyx .lynow").forEach(x=>x.classList.remove("lynow")); const e=LPA.tl[i]; if(!e) return;
-  e.els.forEach(x=>x.classList.add("lynow")); const vis=e.els.find(x=>x.offsetParent); const sc=document.getElementById("lyScroll");
-  if(vis && sc){ const r=vis.getBoundingClientRect(), sr=sc.getBoundingClientRect(); if(r.top<sr.top+sr.height*0.2 || r.top>sr.top+sr.height*0.55) sc.scrollTo({top:sc.scrollTop+(r.top-sr.top)-sr.height*0.33,behavior:"smooth"}); } }
-async function lyPaStart(){
-  LPA.tl=lyBuildTimeline(); if(!LPA.tl.length){ toast("Add chords to the sheet first"); return; }
-  lyStopScroll(); try{ const c=ac(); if(c && c.state!=="running") await wakeAudio(c); }catch(e){}
-  LPA.on=true; LPA.beatMs=60000/LPA.bpm; const pre=LPA.count?LPA.bpb:0;
-  // beat schedule: list of chord start beats
-  LPA.starts=[]; let b=pre; LPA.tl.forEach(e=>{ LPA.starts.push(b); b+=e.beats; }); LPA.total=b; LPA.pre=pre;
-  LPA.t0=performance.now()+150; LPA.nextBeat=0; LPA.base=(LPA.starts[LPA.i]||pre)-pre;
-  const sched=()=>{ if(!LPA.on) return; const c=ac(), now=performance.now();
-    while(LPA.t0+LPA.nextBeat*LPA.beatMs < now+120){ const bt=LPA.t0+LPA.nextBeat*LPA.beatMs; const absBeat=LPA.nextBeat<pre?LPA.nextBeat:LPA.base+LPA.nextBeat-pre;
-      if(LPA.click || LPA.nextBeat<pre) lyPaClick(c.currentTime+Math.max(0,(bt-now)/1000), Math.round(absBeat)%LPA.bpb===0); LPA.nextBeat++; } };
-  LPA.timer=setInterval(sched,25); sched();
-  const step=()=>{ if(!LPA.on) return; const beat=(performance.now()-LPA.t0)/LPA.beatMs; const lab=document.getElementById("lpaBeat");
-    if(beat<pre){ if(lab) lab.textContent= beat<0?"":"Count-in "+(Math.floor(beat)+1); }
-    else { const ab=LPA.base+beat-pre; let i=LPA.i; while(i+1<LPA.starts.length && LPA.starts[i+1]-pre<=ab) i++;
-      if(i!==LPA.cur){ LPA.cur=i; lyPaMark(i); } if(lab) lab.textContent="Beat "+(Math.floor(ab)%LPA.bpb+1);
-      if(ab>=LPA.total-pre){ lyPaStop(true); return; } }
-    LPA.raf=requestAnimationFrame(step); };
-  LPA.cur=-1; LPA.raf=requestAnimationFrame(step); lyPaUI(); lyWake();
-}
-function lyPaStop(done){ LPA.on=false; clearInterval(LPA.timer); cancelAnimationFrame(LPA.raf); if(done){ LPA.i=0; document.querySelectorAll("#lyx .lynow").forEach(x=>x.classList.remove("lynow")); } else if(LPA.cur>=0) LPA.i=LPA.cur; lyPaUI(); const lab=document.getElementById("lpaBeat"); if(lab) lab.textContent=done?"Finished":""; }
+    <div class="sp-row">${bandToggles()}</div>`; }
 document.addEventListener("click", ev=>{
-  const b=ev.target.closest("[data-lpa]"); if(b){ const a=b.dataset.lpa;
-    if(a==="stage"){ stgOpen(); return; }
-    if(a==="go"){ LPA.on?lyPaStop():lyPaStart(); return; }
-    if(a==="+5"||a==="-5"){ LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} if(LPA.on){ lyPaStop(); lyPaStart(); } else lyPaUI(); return; }
-    return; }
-  if(false){ const ch=null; if(ch){ if(!LPA.tl.length) LPA.tl=lyBuildTimeline(); const i=LPA.tl.findIndex(e=>e.els.includes(ch)); if(i>=0){ const was=LPA.on; if(was) lyPaStop(); LPA.i=i; lyPaMark(i); if(was) lyPaStart(); else { const lab=document.getElementById("lpaBeat"); if(lab) lab.textContent="Starts here"; } } } }
+  if(ev.target.closest('[data-lpa="stage"]')) stgOpen();
 });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden" && STG.on) stgStop(); });
 document.addEventListener("change", ev=>{ const b=ev.target.closest("[data-lpa]"); if(!b) return; LPA[b.dataset.lpa]=b.checked; if(b.dataset.lpa==="click" && STG.on && STG.gain && STG.ctx){ try{ STG.gain.gain.setValueAtTime(b.checked?1:0,STG.ctx.currentTime); }catch(e){} } document.querySelectorAll(`[data-lpa="${b.dataset.lpa}"]`).forEach(x=>{ if(x!==b) x.checked=b.checked; });
   try{ localStorage.setItem("fw-lpa-opts",JSON.stringify({click:LPA.click,count:LPA.count,hear:LPA.hear,drums:LPA.drums,bass:LPA.bass})); }catch(e){}
   if((b.dataset.lpa==="drums"||b.dataset.lpa==="bass") && STG.on && STG.ctx){ STG.barCursor=Math.floor(Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base)/LPA.bpb+1)*LPA.bpb; } if(b.dataset.lpa==="hear" && STG.on && STG.ctx){ STG.hitCursor=Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base); } });
-function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); LPA.i=0; LPA.tl=[]; LPA.on=false;
+function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); STG.i=0; STG.steps=[];
   try{ const o=JSON.parse(localStorage.getItem("fw-lpa-opts")||"{}"); if("click" in o) LPA.click=o.click; if("count" in o) LPA.count=o.count; if("hear" in o) LPA.hear=o.hear; if("drums" in o) LPA.drums=o.drums; if("bass" in o) LPA.bass=o.bass; }catch(e){} lyPaUI(); }
 
 /* ----- hands-free play-along: one bar at a time, advancing with the metronome ----- */
-const STG={steps:[],i:0,on:false,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
+const STG={steps:[],i:0,on:false,run:0,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
 function stgBarsOf(t){ const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c&&lyIsChord(lyUnparen(c)))).filter(b=>b.length); const out=[]; for(let r=0;r<reps;r++) bars.forEach(b=>out.push(b)); return out; }
 function stgTabBars(lines){
   const rows=lines.map(l=>{ const m=l.match(/^\s*([A-Ga-g][b#]?)\s?[|:](.*)$/); return m?{lab:m[1],segs:m[2].replace(/\s+x\d+\s*$/i,"").split("|").filter((x,i,a)=>!(i===a.length-1&&!x.trim()))}:null; }).filter(Boolean);
@@ -1835,17 +1775,10 @@ document.addEventListener("click", ev=>{
 });
 
 /* strum picker + heard strums */
-const STRUM_CHOICES=[["D-D-D-D-","Down on every beat"],["D-DU-UDU","Pop / folk (most common)"],["D-DUDUDU","Driving"],["DUDUDUDU","Steady 8ths"],["D--UDU","6/8 sway"],["D-DUDU","Waltz (3/4)"],["D---D---","Slow, two per bar"],["D-xU-UxU","With muted chucks (x)"]];
 function stgPickOpen(){
   const el=document.getElementById("stgPick"); if(!el) return; if(!el.hidden){ el.hidden=true; el.innerHTML=""; return; }
   const st0=STG.steps[STG.i]||{};
   sbOpen(el, st0.strum, st0.count, (pat,cnt)=>stgSetPattern(pat,SB.target,cnt), "", null, st0.sec||"");
-  return;
-  const st=STG.steps[STG.i]||{}; el.innerHTML=`<p class="note" style="margin:0 0 6px">Strum for <b>${esc(st.sec||"this song")}</b>. D = down, U = up, - = miss a beat, x = muted chuck.</p>
-    <div class="stg-choices">${STRUM_CHOICES.map(([p,n])=>`<button class="btn sm ${st.strum===p?"primary":""}" data-stgpat="${p}"><span class="keycap">${p}</span> ${esc(n)}</button>`).join("")}</div>
-    <div class="row" style="margin-top:6px"><input id="stgPatIn" placeholder="Your own, e.g. D-DU-UDU" style="flex:1;font-family:var(--f-mono)" value="${esc(st.strum||"")}"><button class="btn sm primary" data-stgpat="__own">Use</button></div>
-    <label class="lypa-tog" style="margin-top:6px"><input type="checkbox" id="stgPatAll"> Use for the whole song</label>`;
-  el.hidden=false;
 }
 function stgSetPattern(pat, mode, count){
   pat=String(pat||"").trim(); if(!pat || !/^[DUdux\-|. ]+$/.test(pat)){ toast("Use D, U, - and x, like D-DU-UDU"); return; }
@@ -1855,7 +1788,6 @@ function stgSetPattern(pat, mode, count){
   const keep=STG.i, was=STG.on; if(was) stgStop(); STG.steps=stgBuild(); STG.i=Math.min(keep,STG.steps.length-1); stgRender();
   toast(mode==="all"?"Strum set for the whole song":mode.startsWith("type:")?`Strum set for all ${TYPE_LABEL[mode.slice(5)]||mode.slice(5)+"s"} (${res.n})`:"Strum set for "+(st.sec||"this section")); if(was) stgStart();
 }
-document.addEventListener("click", ev=>{ const b=ev.target.closest("[data-stgpat]"); if(!b) return; const v=b.dataset.stgpat==="__own"?(document.getElementById("stgPatIn")||{}).value:b.dataset.stgpat; stgSetPattern(v, "this"); });
 const OPEN_HZ=[82.41,110,146.83,196,246.94,329.63];
 function chordFrets(name){ const d=STG.defs&&STG.defs[name]; if(d) return [...d.toLowerCase()].map(c=>c==="x"?-1:+c);
   if(SHAPES[name]) return [...SHAPES[name]].map(c=>c==="x"?-1:+c);
@@ -1873,8 +1805,6 @@ function strumBuffer(c, chord, dir){
     for(let t=off;t<len;t++){ const nx=(i+1)%N; d[t]+=ring[i]*amp*(t-off<len*0.8?1:(len-t)/(len*0.2)); ring[i]=(ring[i]+ring[nx])*0.5*0.996; i=nx; } });
   STRUM_CACHE[key]=buf; return buf;
 }
-function stgHits(){ // the pattern's hits as beat offsets within one cycle
-  const st=STG.steps[STG.i]; return st; }
 function stgScheduleStrums(){
   if(!STG.on || !LPA.hear || !STG.ctx) return; const c=STG.ctx, beatSec=60/LPA.bpm, ahead=c.currentTime+0.35;
   while(true){
@@ -1935,7 +1865,7 @@ function sheetClear(){ document.querySelectorAll("#lyx .lycur,#lyx .lynow").forE
 function sheetMark(){
   sheetClear(); const st=STG.steps[STG.i]; if(!st) return; const root=document.querySelector("#lyx .lysheet.play"); if(!root) return; const els=[];
   if(st.tabLi!=null) root.querySelectorAll(`[data-li="${st.tabLi}"]`).forEach(e=>els.push(e));
-  if(st.barsLi!=null) root.querySelectorAll(`[data-li="${st.barsLi}"]`).forEach(e=>{ els.push(e); const bs=[...e.querySelectorAll("b")]; const ci=bs.findIndex(b=>b.textContent===st.chords[0]); });
+  if(st.barsLi!=null) root.querySelectorAll(`[data-li="${st.barsLi}"]`).forEach(e=>{ els.push(e); });
   if(st.line && st.line.li!=null) root.querySelectorAll(`[data-li="${st.line.li}"]`).forEach(e=>{ els.push(e);
     if(st.hl>=0){ const flow=e.classList.contains("lyflow") ? [...e.querySelectorAll(".lyseg b")].filter(b=>b.textContent.trim() && b.textContent!=="\u200b") : [...e.querySelectorAll(".mc")]; if(flow[st.hl]) flow[st.hl].classList.add("lynow"); } });
   els.forEach(e=>e.classList.add("lycur"));
@@ -1962,7 +1892,7 @@ document.addEventListener("click", ev=>{
 });
 
 function stgOpen(){ if(STG.on && STG.view==="sheet") stgStop(); sheetClear(); STG.view="stage";
-  LPA.tl=[]; const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
+  const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
   STG.defs={}; lyParse(LY.text).forEach(r=>{ if(r.k==="define"){ const m=r.t.match(/^(\S+)\s+([x0-9]{6})/i); if(m) STG.defs[m[1]]=m[2]; } });
   STG.steps=stgBuild(); STG.i=0; STG.on=false; lyStopScroll();
   const h=document.createElement("div"); h.id="stg"; h.className="stg";
@@ -1985,8 +1915,10 @@ async function stgStart(){
   try{ await stgStart2(); } finally { STG.starting=false; if(!STG.on){ stgUI(); try{ lyPaUI(); }catch(e){} } }
 }
 async function stgStart2(){
+  const run=STG.run;
   let c=ac(); let ok=c && await wakeAudio(c);
   if(!ok && c && (c.state==="interrupted"||c.state==="closed"||c.state==="suspended")){ try{ c.close(); }catch(e){} actx=null; c=ac(); audioUnlock(); ok=await wakeAudio(c,700); }
+  if(run!==STG.run) return;   // closed or stopped while the sound was waking up
   STG.silent=!ok; STG.wallOff=null;
   if(STG.silent) toast("No sound from your device yet: playing along silently. Check the volume, then press Stop and Play to try the sound again.");
   STG.on=true; const beatMs=60000/LPA.bpm, pre=LPA.count?LPA.bpb:0; STG.pre=pre; STG.beatMs=beatMs;
@@ -2040,7 +1972,7 @@ function stgBeat(b, inStep){
     const inBeat=[...cells].filter(c=>+c.dataset.b===bi); const pick=inBeat[Math.min(inBeat.length-1,Math.floor(frac*inBeat.length))];
     cells.forEach(c=>c.classList.toggle("on",c===pick)); }
 }
-function stgStop(){ const wasSheet=STG.view==="sheet" && STG.on; STG.on=false; if(wasSheet) setTimeout(lyPaUI,0); clearInterval(STG.timer); cancelAnimationFrame(STG.raf); try{ if(STG.src){ STG.src.stop(); STG.src.disconnect(); } }catch(e){} STG.src=null; stgUI(); document.querySelectorAll("#stgBeats i").forEach(x=>x.classList.remove("on")); }
+function stgStop(){ STG.run++; const wasSheet=STG.view==="sheet" && STG.on; STG.on=false; if(wasSheet) setTimeout(lyPaUI,0); clearInterval(STG.timer); cancelAnimationFrame(STG.raf); try{ if(STG.src){ STG.src.stop(); STG.src.disconnect(); } }catch(e){} STG.src=null; stgUI(); document.querySelectorAll("#stgBeats i").forEach(x=>x.classList.remove("on")); }
 function stgJump(i){ const was=STG.on; if(was) stgStop(); STG.i=Math.max(0,Math.min(STG.steps.length-1,i)); stgRender(); if(was) stgStart(); }
 document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-stg]"); if(!b) return; const a=b.dataset.stg;
@@ -2112,7 +2044,7 @@ document.addEventListener("click", ev=>{
   if(a==="new"||a==="text"||a==="place"||a==="play"){
     if(!LY.mode && s) return lyOpen(s, a);
     if(LY.mode==="text"||LY.mode==="new"){ const ta=document.getElementById("lyTxt"); if(ta) LY.text=ta.value; }
-    LY.mode=a; lyStopScroll(); if(LPA.on) lyPaStop(true); if(a==="place" && !LY.sel){ LY.sel=lyPalette().base[0]||"G"; } lyDraw(); return; }
+    LY.mode=a; lyStopScroll(); if(a==="place" && !LY.sel){ LY.sel=lyPalette().base[0]||"G"; } lyDraw(); return; }
   if(a==="close"){ if(LY.mode==="text"||LY.mode==="new"){ const ta=document.getElementById("lyTxt"); if(ta && ta.value!==LY.text){ LY.text=ta.value; lySave(true); } } lyClose(); return; }
   if(a==="totap"){ const ta=document.getElementById("lyTxt"); const before=ta.value; LY.text=lyImport(before);
     const mp=lyMapFor(LY.s); if(mp && LY.text.trim() && !lyChordsUsed(LY.text).length){ LY.text=lyApplyMap(LY.text,mp); lySave(true); LY.mode="place"; LY.sel=lyPalette().base[0]||"G"; lyDraw(); toast("Chords and strums placed from Fretwise's chord map. Tap any word to adjust."); return; } if(!LY.text.trim()){ toast("Paste some lyrics first"); return; }
@@ -2184,7 +2116,13 @@ function renderAll(){
   if(view==="today") renderToday();
   if(view==="skills") renderSkills();
   if(openId && $("#layer").innerHTML){ const sc=$(".sheet")?.scrollTop||0; const active=document.activeElement?.id;
-    if(!["edK","edCapo","edCh","edStrum","edNotes","qlMin"].includes(active)){ openSong(openId); const s2=$(".sheet"); if(s2) s2.scrollTop=sc; } }
+    if(!["edK","edCapo","edCh","edStrum","edNotes","qlMin"].includes(active)){ const typed=unsavedFields("#editForm,#quickLog"); openSong(openId);
+      typed.forEach(([id,v])=>{ const x=document.getElementById(id); if(x){ x.value=v; const d=x.closest("details"); if(d) d.open=true; } });
+      const s2=$(".sheet"); if(s2) s2.scrollTop=sc; } }
+}
+// what's been typed or picked in these forms but not saved yet, as [id, value]
+function unsavedFields(forms){
+  return [...document.querySelectorAll(forms)].flatMap(f=>[...f.elements]).filter(x=>x.id && (x.tagName==="SELECT" ? [...x.options].some(o=>o.defaultSelected) ? !x.options[x.selectedIndex].defaultSelected : x.selectedIndex>0 : "defaultValue" in x && x.value!==x.defaultValue)).map(x=>[x.id,x.value]);
 }
 let view="today";
 function route(){
@@ -2222,13 +2160,13 @@ document.addEventListener("click", ev=>{
 });
 document.addEventListener("change", ev=>{
   const l = ev.target.closest("[data-lesson]");
-  if(l){ const done={...((docs.lessons&&docs.lessons.done)||{})}; done[l.dataset.lesson]=l.checked; save("lessons",{done}); }
+  if(l){ const done={...((docs.lessons&&docs.lessons.done)||{})}, links=$("#sitesForm") && readSitesForm(); done[l.dataset.lesson]=l.checked; save("lessons",{done}); if(links && view==="lessons") docsTemp(links); }
 });
 document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && $("#layer").innerHTML) closeSheet(); });
 $("#logForm").onsubmit = ev => { ev.preventDefault();
   addLog({date:$("#lgDate").value,min:Math.max(1,+$("#lgMin").value||20),focus:$("#lgFocus").value,song:$("#lgSong").value.trim(),note:$("#lgNote").value.trim()});
   $("#lgNote").value=""; $("#lgSong").value=""; };
-$("#lgDate").value = new Date().toISOString().slice(0,10);
+$("#lgDate").value = isoD(new Date());
 function syncFilters(){ $("#q").value=F.q; $("#fPl").value=F.pl; $("#fGenre").value=F.genre||""; $("#fPri").value=F.pri; $("#fSt").value=F.st; $("#fDf").value=F.df; $("#fCs").value=F.cs; $("#fCapo").value=F.capo; $("#fDec").value=F.dec; $("#fFav").value=F.fav; }
 
 /* ---------- tuner ---------- */
@@ -2603,8 +2541,7 @@ function clVoicings(root,qid){
 function parseChord(n){
   const m=String(n).match(/^([A-G])(#|b)?(maj7|m7b5|m7|m6|maj|m|7sus4|7|sus2|sus4|add9|6|9|dim7|dim|aug|5)?$/); if(!m) return null;
   let r={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]] + (m[2]==="#"?1:m[2]==="b"?-1:0); r=(r+12)%12;
-  let q=m[3]||"maj"; if(q==="maj") q="maj";
-  return {root:r,q};
+  return {root:r,q:m[3]||"maj"};
 }
 function libFirst(name){ const p=parseChord(name); if(!p) return null; const v=clVoicings(p.root,p.q); return v.length?v[0].fr:null; }
 function chordDiagram(fr,label){
@@ -2626,17 +2563,22 @@ function chordDiagram(fr,label){
 const CLS={root:"all",q:"ess",search:"",key:null,keyMode:"major",fav:[],vi:{}};
 try{ const sv=JSON.parse(localStorage.getItem("ilgl-chords")||"{}"); Object.assign(CLS,sv,{vi:{}}); }catch(e){}
 const saveCL=()=>{ try{ const {vi,...k}=CLS; localStorage.setItem("ilgl-chords",JSON.stringify(k)); }catch(e){} };
+/* a chord's notes by name: each degree has its own letter, so C minor is C Eb G, not C D# G */
+function chordNotes(rootName,q){
+  const L="CDEFGAB", N=[0,2,4,5,7,9,11], at=n=>N[L.indexOf(n[0])]+(n[1]==="#"?1:n[1]==="b"?-1:0), root=at(rootName);
+  return q[4].split(" ").map((d,i)=>{ const p=(root+q[3][i]+12)%12, l=(L.indexOf(rootName[0])+(+d.match(/\d+/)[0])-1)%7, off=((p-N[l]+18)%12)-6;
+    return off===0?L[l]:off===1?L[l]+"#":off===-1?L[l]+"b":spell(p,off<0); }).join(" ");
+}
 function spell(pc,flat){ return (flat?["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"]:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"])[pc]; }
 function strumChord(fr){ stopHold(); let k=0; fr.forEach((f,s)=>{ if(f!==null){ pluck(T.a4*Math.pow(2,(STD[s]+f-69)/12),k*0.045); k++; } }); }
 function chordCard(root,qid,opts={}){
   const q=CL_Q.find(x=>x[0]===qid), vs=clVoicings(root,qid); if(!vs.length) return "";
   const id=root+"|"+qid, i=Math.min(CLS.vi[id]||0,vs.length-1), v=vs[i];
   const name=(opts.spellName||CL_ROOTS[root])+q[2], fav=CLS.fav.includes(id);
-  const notes=q[3].map(x=>spell((root+x)%12,(opts.flat ?? ["Eb","F","Ab","Bb"].includes(CL_ROOTS[root])))).join(" ");
   return `<article class="chcard" data-cid="${id}">
     <header><h3 title="${esc(q[1])}">${esc(name)}</h3>${opts.num?`<span class="num">${opts.num}</span>`:`<button class="star ${fav?"on":""}" data-cfav="${id}" aria-label="${fav?"Remove from":"Add to"} my chords">${fav?"★":"☆"}</button>`}</header>
     ${chordDiagram(v.fr,name)}
-    <div class="notes">${notes}</div><div class="form">${esc(q[4])} · ${esc(q[1])}</div>
+    <div class="notes">${chordNotes(opts.spellName||CL_ROOTS[root],q)}</div><div class="form">${esc(q[4])} · ${esc(q[1])}</div>
     <div class="vrow"><button data-cv="${id}|-1" ${i===0?"disabled":""} aria-label="Previous voicing">‹</button><span>${esc(v.label)} · ${i+1}/${vs.length}</span><button data-cv="${id}|1" ${i>=vs.length-1?"disabled":""} aria-label="Next voicing">›</button></div>
     <button class="btn sm" data-cplay="${id}">▶ Play</button>
   </article>`;
@@ -2660,7 +2602,7 @@ function renderChords(){
     const flat=maj?[5,10,3,8,1].includes(k):[2,7,0,5,10,3].includes(k);
     keyHtml=`<h2 class="page">Chords in ${spell(k,flat)} ${maj?"major":"minor"}</h2>
       <p class="lead">The seven chords that belong to this key. ${maj?"I, IV, V and vi are the big four used in most pop, rock and folk songs.":"i, iv, v (often played as V) and VI, VII are the usual moves in minor-key songs."}</p>
-      <div class="chgrid">${deg.map((d,i)=>chordCard((k+d)%12,qq[i],{num:nums[i],spellName:spell((k+d)%12,flat),flat})).join("")}</div>`;
+      <div class="chgrid">${deg.map((d,i)=>chordCard((k+d)%12,qq[i],{num:nums[i],spellName:spell((k+d)%12,flat)})).join("")}</div>`;
   }
   $("#v-chords").innerHTML=`
     <h2 class="page">Chord library</h2>
@@ -2971,8 +2913,9 @@ document.addEventListener("change", ev=>{
 const IN_CLAUDE = !!(window.claude && window.claude.use);
 
 /* ---------- microphone ---------- */
-const MIC={stream:null,src:null,an:null,anF:null,buf:null,fbuf:null,on:false,err:""};
-async function micStart(){
+const MIC={starting:null,stream:null,src:null,an:null,anF:null,buf:null,fbuf:null,on:false,err:""};
+function micStart(){ return MIC.starting || (MIC.starting=micOpen().finally(()=>{ MIC.starting=null; })); }
+async function micOpen(){
   if(MIC.on) return true;
   MIC_WANT=true; setAudioMode("play-and-record");
   const ctx=ac(); if(!ctx){ MIC_WANT=false; MIC.err="This browser can't process audio."; return false; }
@@ -3100,7 +3043,9 @@ function mtunLoop(){
 async function mtunToggle(){
   if(mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; if(!PA.running) micStop(); renderTuner(); return; }
   stopLoop&&stopLoop(); stopHold&&stopHold();
-  const ok=await micStart(); if(!ok){ renderTuner(); toast(MIC.err); return; }
+  const ok=await micStart(); if(mtunRaf) return;
+  if(view!=="tuner"){ if(!PA.running) micStop(); return; }   // left the tab while it was starting
+  if(!ok){ renderTuner(); toast(MIC.err); return; }
   mtunRaf=requestAnimationFrame(mtunLoop); renderTuner();
 }
 document.addEventListener("click", ev=>{ if(ev.target.closest("[data-mtun]")) mtunToggle(); });
@@ -3155,7 +3100,7 @@ function paExercise(id){
 }
 
 /* ---------- play-along engine ---------- */
-const PA={ex:null,bpm:60,running:false,t0:0,raf:null,ev:[],lastDet:0,listen:true,last:"",lastCls:"",click:true,startPerf:0};
+const PA={ex:null,bpm:60,running:false,run:0,t0:0,raf:null,ev:[],lastDet:0,listen:true,last:"",lastCls:"",click:true,startPerf:0};
 function paData(){ return docs.pa || {best:{},chords:{},hist:[]}; }
 function starsFor(acc){ return acc>=90?3:acc>=70?2:acc>=45?1:0; }
 function starStr(n){ return "★".repeat(n)+"☆".repeat(3-n); }
@@ -3167,6 +3112,7 @@ async function wakeAudio(ctx,ms){
 async function paStart(id,bpm){
   const ex=paExercise(id); if(!ex){ toast("That exercise isn't available."); return; }
   let ctx=ac(); if(!ctx) return;
+  PA.running=false; cancelAnimationFrame(PA.raf); const run=++PA.run;
   stopLoop&&stopLoop(); stopHold&&stopHold(); if(MT.on) mtStop();
   if(mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; }
   PA.ex=ex; PA.bpm=bpm||ex.bpm;
@@ -3177,6 +3123,8 @@ async function paStart(id,bpm){
     if(hadMic) PA.listen=await micStart();
     ok=await wakeAudio(ctx);
   }
+  if(run!==PA.run) return;                              // another exercise was picked while this one was starting
+  if(view!=="play"){ micStop(); return; }               // left the tab while it was starting
   PA.ev=ex.ev.map(e=>({...e,res:null,ok:0,tot:0,hitAt:null}));
   if(!ok){
     $("#paStage").innerHTML=`<div class="sec" style="margin-top:0;text-align:center"><h3 style="justify-content:center">${esc(ex.n)}</h3>
@@ -3376,7 +3324,7 @@ const GUIDE=[
    ["Add it to your Home Screen","On iPhone or iPad, open Fretwise in Safari, tap Share, then Add to Home Screen. It then opens full screen like an app, and works offline after the first visit."],
    ["Allow the microphone","The tuner and play-along listen to your guitar. Tap Allow when asked. Nothing is recorded or sent anywhere."],
    ["Set your roster","Today → Practice calendar → set your swing pattern and a swing start date. Daily goals then switch between swing days and home days."],
-   ["Back up now and then","Progress is saved on each device. Today → Back up or move your progress lets you copy it to your other devices."]],go:["#today","Open Today"]},
+   ["Use it on more than one device","Progress is saved on each device. Today → Sync across your devices keeps your iPhone, iPad and computer the same. Back up or move your progress saves a copy to keep."]],go:["#today","Open Today"]},
  {id:"tune",t:"Tune your guitar",fig:()=>`<div class="gtune"><b>E2</b><div class="mtbar"><span class="mtzone"></span><i style="left:36%"></i></div><span class="note">String 6: flat, turn anticlockwise to raise</span></div>`,steps:[
    ["Listening tuner","Tuner → Start listening. Pluck one string and let it ring. The needle shows flat (left) or sharp (right); the green zone is in tune."],
    ["Which way to turn","The tip under the strings says clockwise or anticlockwise for your headstock (3 + 3 or 6 in-line). If the pitch goes the wrong way, turn the other way."],
@@ -3416,7 +3364,7 @@ const GUIDE=[
    ["It doesn't hear me","Allow the microphone (Settings → Apps → Safari → Microphone). Put the phone near the soundhole, play in a quiet room, and close Fretwise fully before trying again."],
    ["No sound from tones or the click","Turn the volume up. Headphones help a lot with low notes."],
    ["Songs won't load","Check you're online, then tap Try again. Work Wi-Fi sometimes blocks the site, so try mobile data."],
-   ["My progress is missing","The Home Screen app and Safari keep separate progress on iPhone. Use Back up → Restore to copy it across."]]}
+   ["My progress is missing","The Home Screen app and Safari keep separate progress on iPhone. Turn on sync in one and join with the code in the other, or use Back up → Restore to copy it across."]]}
 ];
 function renderGuide(){
   const el=$("#v-guide"); if(!el) return;
@@ -3435,7 +3383,7 @@ document.addEventListener("click", ev=>{ const j=ev.target.closest("[data-gjump]
 
 
 /* ---------- update check: banner when a new version is on GitHub ---------- */
-const APP_VERSION="2026-12-30.1452";
+const APP_VERSION="2026-12-31.0659";
 let updShown=false, updLast=0;
 async function checkUpdate(force){
   if(IN_CLAUDE || updShown || location.protocol!=="https:" && !/localhost/.test(location.hostname)) return;
@@ -3446,7 +3394,8 @@ async function checkUpdate(force){
 function appBusy(){
   const a=document.activeElement, typing=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=="checkbox" && a.type!=="range";
   const results = view==="play" && !!document.querySelector("#paStage .bigacc");
-  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId || !!(typeof LY!=="undefined" && LY.mode);
+  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId || !!$("#addForm") || (sitesEditing && view==="lessons")
+    || !!($("#lgSong").value || $("#lgNote").value) || (view==="today" && (unsavedFields("#calForm,#syncJoin").length>0 || !!$("#bkText")?.value)) || !!(typeof LY!=="undefined" && LY.mode);
 }
 let updWait=null;
 // Reload by itself at most once for each new version. If the phone still serves the old copy after that
@@ -3524,14 +3473,14 @@ function paFinish(){
   const d=paData(), best={...(d.best||{})}, chords={...(d.chords||{})}, hist=[...(d.hist||[])];
   const prev=best[ex.id]; let isPB=false;
   if(scored){
-    if(!prev || acc>prev.acc){ best[ex.id]={acc,stars,bpm:PA.bpm,date:new Date().toISOString().slice(0,10)}; isPB=true; }
+    if(!prev || acc>prev.acc){ best[ex.id]={acc,stars,bpm:PA.bpm,date:isoD(new Date())}; isPB=true; }
     if(ex.type==="chords") PA.ev.forEach(e=>{ const c=chords[e.c]||{hit:0,tot:0}; c.tot++; if(e.res!=="miss") c.hit++; chords[e.c]=c; });
     hist.unshift({id:ex.id,acc,stars,bpm:PA.bpm,t:Date.now()}); hist.length=Math.min(hist.length,60);
     save("pa",{best,chords,hist});
   }
   // log the time
   const mins=Math.max(1,Math.round(elapsed/60));
-  addLog({date:new Date().toISOString().slice(0,10),min:mins,focus:ex.type==="notes"?"Riffs & intros":"Chord changes",song:ex.n,note:scored?`Play-along ${acc}% at ${PA.bpm} bpm`:"Play-along (listening off)"});
+  addLog({date:isoD(new Date()),min:mins,focus:ex.type==="notes"?"Riffs & intros":"Chord changes",song:ex.n,note:scored?`Play-along ${acc}% at ${PA.bpm} bpm`:"Play-along (listening off)"});
   const misses=PA.ev.filter(e=>e.res==="miss").map(e=>e.c||(["E","A","D","G","B","e"][e.s]+" string fret "+e.f));
   const missTxt=[...new Set(misses)].slice(0,6);
   $("#paStage").innerHTML=`<div class="sec" style="margin-top:0;text-align:center">
@@ -3646,7 +3595,6 @@ function pathState(){
   return PATH.map(st=>{ const items=st.items.map(id=>({id,...itemInfo(id)})); return {n:st.n,items,done:items.filter(i=>i.done).length}; });
 }
 function logByDay(){ const m={}; logEntries().forEach(e=>{ m[e.date]=(m[e.date]||0)+e.min; }); return m; }
-const isoD=d=>{ const z=new Date(d.getTime()-d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
 function streakNow(){ const days=logByDay(); let s=0; const d=new Date(); if(!days[isoD(d)]) d.setDate(d.getDate()-1); while(days[isoD(d)]){ s++; d.setDate(d.getDate()-1); } return s; }
 function bestStreak(){ const ds=Object.keys(logByDay()).sort(); let b=0,c=0,prev=null; ds.forEach(x=>{ const t=new Date(x+"T00:00"); c = prev && (t-prev)/864e5===1 ? c+1 : 1; b=Math.max(b,c); prev=t; }); return b; }
 function calSet(){ return docs.cal || {anchor:"",pattern:"2,2,2,4",block:0,home:25,swing:10}; }
@@ -3681,7 +3629,15 @@ function badges(){
    ["ready","Gig ready","A song at Performance Ready",allSongs().some(s=>["Performance Ready","Mastered"].includes(eff(s).status))]
   ];
 }
-let calMonth=null;
+let calMonth=null, dayShown=isoD(new Date());
+// Home-screen apps stay open for days: move on to the new day once nothing is being used or typed
+function checkDay(){
+  const d=isoD(new Date()); if(d===dayShown || document.visibilityState!=="visible" || appBusy()) return;
+  if($("#lgDate").value===dayShown) $("#lgDate").value=d;
+  dayShown=d; calMonth=null; renderLog(); if(view==="today") renderToday();
+}
+document.addEventListener("visibilitychange", checkDay); setInterval(checkDay, 60000);
+function blockOpts(pattern,block){ const blocks=String(pattern).split(","); return blocks.map((w,i)=>i%2===0?`<option value="${i}" ${+block===i?"selected":""}>Swing ${i/2+1}: ${w} weeks, then ${blocks[i+1]||blocks[0]} weeks home</option>`:"").join(""); }
 function calendarHTML(){
   const today=new Date(); if(!calMonth) calMonth=new Date(today.getFullYear(),today.getMonth(),1);
   const y=calMonth.getFullYear(), mo=calMonth.getMonth(), first=new Date(y,mo,1), days=new Date(y,mo+1,0).getDate();
@@ -3690,7 +3646,6 @@ function calendarHTML(){
   for(let d=1;d<=days;d++){ const ds=isoD(new Date(y,mo,d)), m=byDay[ds]||0, k=dayKind(ds), g=goalFor(ds), lvl=m?Math.min(3,1+Math.floor(2*m/g)):0;
     cells+=`<span class="cday ${k||""} l${lvl} ${ds===tISO?"today":""}" title="${ds}: ${m} min${k?` · ${k==="swing"?"on swing":"home"}`:""}"><b>${d}</b>${m?`<i>${m}</i>`:""}</span>`; }
   const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const blocks=String(c.pattern).split(",");
   return `<div class="sec"><h3>Practice calendar <span class="row" style="gap:4px"><button class="btn sm" data-calm="-1" aria-label="Previous month">‹</button><span class="note">${months[mo]} ${y}</span><button class="btn sm" data-calm="1" aria-label="Next month">›</button></span></h3>
     <div class="cal"><span class="chd">M</span><span class="chd">T</span><span class="chd">W</span><span class="chd">T</span><span class="chd">F</span><span class="chd">S</span><span class="chd">S</span>${cells}</div>
     <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>Goal met</span><span><i style="background:var(--accent-soft)"></i>Some practice</span>${c.anchor?`<span><i class="lgswing"></i>On swing (goal ${c.swing} min)</span><span><i class="lghome"></i>Home (goal ${c.home} min)</span>`:""}</div>
@@ -3698,7 +3653,7 @@ function calendarHTML(){
       <form id="calForm" class="grid2" style="margin-top:10px">
         <label class="f">Roster pattern (weeks)<select id="calPat">${[["2,2,2,4","2 on · 2 off · 2 on · 4 off"],["2,2","2 on · 2 off"],["1,1","1 on · 1 off"],["2,1","2 on · 1 off"],["3,1","3 on · 1 off"],["4,4","4 on · 4 off"]].map(([v,l])=>`<option value="${v}" ${c.pattern===v?"selected":""}>${l}</option>`).join("")}</select></label>
         <label class="f">First day of a swing<input type="date" id="calAnchor" value="${esc(c.anchor)}"></label>
-        <label class="f">That swing is<select id="calBlock">${blocks.map((w,i)=>i%2===0?`<option value="${i}" ${+c.block===i?"selected":""}>Swing ${i/2+1}: ${w} weeks, then ${blocks[i+1]||blocks[0]} weeks home</option>`:"").join("")}</select></label>
+        <label class="f">That swing is<select id="calBlock">${blockOpts(c.pattern,c.block)}</select></label>
         <label class="f">Goal on swing (min)<input type="number" id="calSwing" min="0" max="240" value="${c.swing}"></label>
         <label class="f">Goal at home (min)<input type="number" id="calHome" min="0" max="240" value="${c.home}"></label>
         <div style="align-self:end"><button class="btn primary" type="submit">Save roster</button></div>
@@ -3725,7 +3680,7 @@ function toHex6(c){ c=String(c||"").trim(); if(/^#[0-9a-f]{6}$/i.test(c)) return
   const m=c.match(/\d+(\.\d+)?/g); return m&&m.length>=3?"#"+m.slice(0,3).map(n=>Math.round(+n).toString(16).padStart(2,"0")).join(""):"#888888"; }
 function themeHTML(){
   const t=fwTheme.get(), sel=t.preset||(t.colors?"custom":"rosewood"), cur=curColors();
-  return `<div class="sec" id="colours"><h3>Colours <span class="note">for this device</span></h3>
+  return `<div class="sec" id="colours"><h3>Colours <span class="note">${syncCode()?"synced to your devices":"for this device"}</span></h3>
     <div class="thm">${THEMES.map(x=>`<button type="button" data-thm="${x.id}" aria-pressed="${sel===x.id}"><span class="dots">${(x.c?[x.c.wood,x.c.accent,x.c.bg,x.c.ink]:x.dots).map(c=>`<i style="background:${c}"></i>`).join("")}</span>${esc(x.n)}</button>`).join("")}</div>
     <details${sel==="custom"?" open":""}><summary style="cursor:pointer;font-weight:600">Choose your own colours${sel==="custom"?' <span class="note">(in use)</span>':""}</summary>
       <div style="margin-top:8px">${fwTheme.KEYS.map(k=>`<label class="tcol"><span>${TLABELS[k]}</span><input type="color" data-tc="${k}" value="${cur[k]}" aria-label="${TLABELS[k]}"></label>`).join("")}</div>
@@ -3756,11 +3711,19 @@ function backupHTML(){
 function backupData(){ const extra={}; ["ilgl-fret","ilgl-metro","ilgl-tuner","ilgl-chords","fw-theme"].forEach(k=>{ try{ const v=localStorage.getItem(k); if(v) extra[k]=v; }catch(e){} }); return JSON.stringify({app:"guitar-library",v:1,saved:new Date().toISOString(),docs,extra}); }
 function restoreData(txt){
   let d; try{ d=JSON.parse(txt); }catch(e){ return "That isn't a valid backup. Copy the whole text again."; }
-  if(!d || d.app!=="guitar-library" || typeof d.docs!=="object") return "That doesn't look like a guitar library backup.";
-  Object.keys(docs).forEach(k=>{ if(!(k in d.docs)) save(k,null); });
-  Object.entries(d.docs).forEach(([k,v])=>save(k,v));
-  Object.entries(d.extra||{}).forEach(([k,v])=>{ try{ localStorage.setItem(k,v); }catch(e){} });
-  try{ fwTheme.apply(); }catch(e){}
+  const isObj=x=>!!x && typeof x==="object" && !Array.isArray(x);
+  if(!d || d.app!=="guitar-library" || !isObj(d.docs)) return "That doesn't look like a guitar library backup.";
+  // check everything first: a damaged backup must not replace good progress, or stop the app from opening
+  const good=([k,v])=>isObj(v) && (!k.startsWith("log_") || (Array.isArray(v.entries) && v.entries.every(e=>isObj(e) && /^\d{4}-\d\d-\d\d$/.test(e.date) && isFinite(e.min))))
+    && (!/^[sc]_/.test(k) || !v.steps || Array.isArray(v.steps)) && (k!=="pa" || !v.hist || Array.isArray(v.hist));
+  const list=Object.entries(d.docs);
+  if(!list.length) return "That backup is empty, so nothing was changed.";
+  if(!list.every(good)) return "That backup is damaged, so nothing was changed.";
+  manySaves=true;
+  try{ Object.keys(docs).forEach(k=>{ if(!(k in d.docs)) save(k,null); }); list.forEach(([k,v])=>save(k,v)); }finally{ manySaves=false; }
+  const live={"ilgl-fret":FB,"ilgl-metro":MT,"ilgl-tuner":T,"ilgl-chords":CLS};
+  Object.entries(d.extra||{}).forEach(([k,v])=>{ try{ const o=JSON.parse(v); if(k==="fw-theme") fwTheme.save(o); else if(live[k]){ Object.assign(live[k],o); localStorage.setItem(k,v); } }catch(e){} });
+  renderMetro(); renderAll();
   return "";
 }
 document.addEventListener("click", async ev=>{
@@ -3773,7 +3736,7 @@ document.addEventListener("click", async ev=>{
 document.addEventListener("change", ev=>{ if(ev.target.id==="bkFile" && ev.target.files[0]){ const r=new FileReader(); r.onload=()=>{ $("#bkText").value=String(r.result||""); }; r.readAsText(ev.target.files[0]); } });
 document.addEventListener("submit", ev=>{ if(ev.target.id!=="calForm") return; ev.preventDefault();
   save("cal",{pattern:$("#calPat").value,anchor:$("#calAnchor").value,block:+$("#calBlock").value||0,swing:Math.max(0,+$("#calSwing").value||10),home:Math.max(0,+$("#calHome").value||25)}); toast("Roster saved"); });
-document.addEventListener("change", ev=>{ if(ev.target.id==="calPat"){ const c={...calSet(),pattern:ev.target.value,block:0}; docs.cal=c; renderToday(); } });
+document.addEventListener("change", ev=>{ if(ev.target.id==="calPat") $("#calBlock").innerHTML=blockOpts(ev.target.value,0); });
 document.addEventListener("click", ev=>{
   const m=ev.target.closest("[data-calm]"); if(m){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(+m.dataset.calm),1); renderToday(); return; }
   const fb=ev.target.closest("[data-gofb]"); if(fb){ const L=FB_LESSONS.find(x=>x.id===fb.dataset.fbl); if(L&&L.set){ Object.assign(FB,L.set); saveFB(); } location.hash="fretboard"; }
@@ -3865,7 +3828,7 @@ const slowT=setTimeout(()=>{ loadNote.hidden=false; loadNote.innerHTML=`<h3>Stil
 fetch("songs.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }).then(data=>{
   clearTimeout(slowT); loadNote.hidden=true; $("#sync").textContent="Saved on this device";
   PLAYLISTS = data.playlists; if(Array.isArray(data.genres)) GENRES_LIST=data.genres;
-  SONGS = data.songs.map(r=>({id:String(r[0]),t:String(r[1]),a:String(r[2]),al:String(r[3]),y:r[4],d:r[5],pop:r[6],pl:r[7],pri:r[8],sp:r[9],
+  SONGS = data.songs.map(r=>({id:String(r[0]),t:String(r[1]),a:String(r[2]),al:String(r[3]),y:r[4],d:r[5],pop:r[6],pl:r[7],pri:r[8],sp:/^[A-Za-z0-9]{22}$/.test(r[9])?r[9]:"",   // a few songs have a cut-off Spotify id: search for those instead
     cs: r[10]?{k:r[10][0],c:r[10][1],ch:r[10][2],s:r[10][3],d:r[10][4],tip:r[10][5]}:null,
     g: r[11]!=null ? (GENRES_LIST[r[11]]||"Other") : "Other", au: !!r[12]}));
   SONGS.forEach(s=>byId.set(s.id,s));
