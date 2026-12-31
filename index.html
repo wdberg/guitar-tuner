@@ -463,7 +463,6 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 .stg-opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
 .stg-strumbar{display:flex;justify-content:center;align-items:center;gap:12px;padding:4px 10px 0;flex-wrap:wrap}
 .stg-pick{margin:6px 12px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-height:46vh;overflow:auto}
-.stg-choices{display:flex;flex-direction:column;gap:6px}.stg-choices .btn{justify-content:flex-start;text-align:left}
 .stg-beats{display:flex;justify-content:center;gap:10px;padding:8px}.stg-beats i{width:14px;height:14px;border-radius:50%;background:var(--line);transition:background .05s}.stg-beats i:first-child{width:18px;height:18px}.stg-beats i.on{background:var(--accent)}
 #stg .lyhd{flex-wrap:wrap}#stg .lyft{gap:6px;flex-wrap:nowrap}
 @media (max-width:600px){#stg .lyhd>.row{width:100%;justify-content:center}#stg .lyttl span{display:none}#stg .lyft .btn{padding-left:10px;padding-right:10px}#stg .stg-go{min-width:96px}#stgCount{display:none}}
@@ -471,7 +470,6 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 .lypa{border-top:1px solid var(--line);padding-bottom:6px!important}
 .lypa-tempo{display:inline-flex;align-items:center;gap:6px}.lypa-tempo b{font:800 18px var(--f-mono);min-width:2.2em;text-align:center}
 .lypa-tog{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
-#lpaBeat{min-width:5.5em;font-family:var(--f-mono)}
 .lyseg b.lynow,.mc.lynow,.lybars b.lynow{background:var(--accent);color:#fff!important;border-radius:5px;padding:0 .2em;box-shadow:0 0 0 3px var(--accent-soft)}
 .lyseg b,.mc,.lybars b{transition:background .08s;cursor:pointer}
 @media print{.lypa{display:none!important}}
@@ -1544,7 +1542,7 @@ function lySongPanel(s,e){ setTimeout(()=>pdfFill(s.id),0);
 /* ----- full-screen editor / player ----- */
 const LY={s:null,text:"",mode:"",sel:"",undo:[],scroll:null,speed:1,size:+(localStorage.getItem("fw-ly-size")||19),wake:null};
 function lyHost(){ let h=document.getElementById("lyx"); if(!h){ h=document.createElement("div"); h.id="lyx"; document.body.appendChild(h); } return h; }
-function lyClose(){ stgClose(); if(LPA.on) lyPaStop(true); document.body.classList.remove("lyprint"); lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
+function lyClose(){ stgClose(); document.body.classList.remove("lyprint"); lyStopScroll(); lyHost().innerHTML=""; lyHost().className=""; LY.mode=""; document.body.style.overflow=""; if(openId) openSong(openId); }
 function lyPalette(){
   const e=eff(LY.s), base=[...new Set([...chordsIn(e.ch), ...lyChordsUsed(LY.text)])];
   if(LY.sel && LY.sel!=="__erase" && !base.includes(LY.sel)) base.push(LY.sel);
@@ -1601,80 +1599,23 @@ function lyDraw(){
   } else document.body.classList.remove("lyprint");
 }
 /* ----- play-along: metronome + the chord to play lit up in time ----- */
-const LPA={on:false,bpm:0,bpb:4,click:true,count:true,tl:[],i:0,t0:0,beatMs:500,timer:null,raf:0,next:0,startAt:0};
+const LPA={bpm:0,bpb:4,click:true,count:true};   // tempo, beats in a bar and what to hear
 function lyTempo(){ const m=lyMeta(LY.text,eff(LY.s)), t=(m.tempo||"")+" "+((lyParse(LY.text).find(r=>r.k==="time")||{}).t||"");
   const bpm=+(t.match(/(\d{2,3})\s*bpm/i)||t.match(/^\s*(\d{2,3})\b/)||[])[1]||80, ts=(t.match(/(\d+)\s*\/\s*(\d+)/)||[]); return {bpm, bpb:+ts[1]||4}; }
-function lyBuildTimeline(){
-  const root=document.querySelector("#lyx .lysheet.play"); if(!root) return [];
-  const rows=lyParse(LY.text), secBars=[]; let cur=null;
-  rows.forEach(r=>{ if(r.k==="sec"){ cur=[]; secBars.push(cur); } else if(r.k==="chords"){ if(!cur){ cur=[]; secBars.push(cur); } lyBarsSeq(r.t).forEach(x=>cur.push(x)); } });
-  const bpb=LPA.bpb, tl=[]; let si=-1;
-  root.querySelectorAll(".lysect").forEach(sec=>{
-    if(sec.querySelector(".lysec")) si++; const seq=(secBars[Math.max(0,si)]||[]); let k=0;
-    sec.querySelectorAll(".lyrows > .lyflow, .lyrows > .lybars").forEach(el=>{
-      if(el.classList.contains("lybars")){
-        const reps=+((el.textContent.match(/x\s*(\d+)/i)||[])[1]||1);
-        const bars=el.innerHTML.split(/<i>\|<\/i>/).map(h=>{ const d=document.createElement("div"); d.innerHTML=h; return [...d.querySelectorAll("b")]; }).filter(b=>b.length);
-        const all=[...el.querySelectorAll("b")]; let idx=0; const flat=bars.map(b=>b.map(()=>all[idx++]));
-        for(let r=0;r<reps;r++) flat.forEach(bar=>bar.forEach(b=>tl.push({els:[b],beats:bpb/bar.length})));
-        return;
-      }
-      const flowB=[...el.querySelectorAll(".lyseg b")].filter(b=>b.textContent.trim() && b.textContent!=="\u200b");
-      const mono=el.nextElementSibling && el.nextElementSibling.classList.contains("lymono") ? [...el.nextElementSibling.querySelectorAll(".mc")] : [];
-      flowB.forEach((b,j)=>{ const beats = seq.length ? seq[k++ % seq.length] : bpb; tl.push({els:[b, mono[j]].filter(Boolean), beats}); });
-    });
-  });
-  return tl;
-}
-function lyBarsSeq(t){ const out=[]; const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c && lyIsChord(c))).filter(b=>b.length);
-  for(let r=0;r<reps;r++) bars.forEach(b=>b.forEach(()=>out.push(LPA.bpb/b.length))); return out; }
 function lyPaUI(){ const t=document.getElementById("lyPaBar"); if(!t) return;
   const on=STG.on && STG.view==="sheet";
   t.innerHTML=`<div class="sp-row"><button class="btn ${on?"":"primary"}" data-sp="go" id="spGo">${on?"■ Stop":"▶ Play"}</button>
       <span class="lypa-tempo"><button class="btn sm" data-sp="-5" aria-label="Slower">−</button><b id="spBpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-sp="+5" aria-label="Faster">+</button></span>
       <span class="note" id="spBeat"></span><button class="btn sm" data-lpa="stage">Hands-free view</button></div>
-    <div class="sp-row">${bandToggles()}</div>`; return;
-  t.innerHTML=`<button class="btn ${LPA.on?"":"primary"}" data-lpa="go">${LPA.on?"■ Stop":"▶ Play along"}</button>
-    <span class="lypa-tempo"><button class="btn sm" data-lpa="-5" aria-label="Slower">−</button><b id="lpaBpm">${LPA.bpm}</b><span class="note">bpm</span><button class="btn sm" data-lpa="+5" aria-label="Faster">+</button></span>
-    <label class="lypa-tog"><input type="checkbox" data-lpa="click" ${LPA.click?"checked":""}> Click</label><label class="lypa-tog"><input type="checkbox" data-lpa="count" ${LPA.count?"checked":""}> Count-in</label>
-    <span class="note" id="lpaBeat"></span>`; }
-function lyPaClick(when, accent){ try{ const c=ac(), o=c.createOscillator(), g=c.createGain(); o.frequency.value=accent?1600:1000; g.gain.setValueAtTime(0.0001,when); g.gain.exponentialRampToValueAtTime(accent?0.5:0.28,when+0.002); g.gain.exponentialRampToValueAtTime(0.0001,when+0.05); o.connect(g).connect(c.destination); o.start(when); o.stop(when+0.06); }catch(e){} }
-function lyPaMark(i){ document.querySelectorAll("#lyx .lynow").forEach(x=>x.classList.remove("lynow")); const e=LPA.tl[i]; if(!e) return;
-  e.els.forEach(x=>x.classList.add("lynow")); const vis=e.els.find(x=>x.offsetParent); const sc=document.getElementById("lyScroll");
-  if(vis && sc){ const r=vis.getBoundingClientRect(), sr=sc.getBoundingClientRect(); if(r.top<sr.top+sr.height*0.2 || r.top>sr.top+sr.height*0.55) sc.scrollTo({top:sc.scrollTop+(r.top-sr.top)-sr.height*0.33,behavior:"smooth"}); } }
-async function lyPaStart(){
-  LPA.tl=lyBuildTimeline(); if(!LPA.tl.length){ toast("Add chords to the sheet first"); return; }
-  lyStopScroll(); try{ const c=ac(); if(c && c.state!=="running") await wakeAudio(c); }catch(e){}
-  LPA.on=true; LPA.beatMs=60000/LPA.bpm; const pre=LPA.count?LPA.bpb:0;
-  // beat schedule: list of chord start beats
-  LPA.starts=[]; let b=pre; LPA.tl.forEach(e=>{ LPA.starts.push(b); b+=e.beats; }); LPA.total=b; LPA.pre=pre;
-  LPA.t0=performance.now()+150; LPA.nextBeat=0; LPA.base=(LPA.starts[LPA.i]||pre)-pre;
-  const sched=()=>{ if(!LPA.on) return; const c=ac(), now=performance.now();
-    while(LPA.t0+LPA.nextBeat*LPA.beatMs < now+120){ const bt=LPA.t0+LPA.nextBeat*LPA.beatMs; const absBeat=LPA.nextBeat<pre?LPA.nextBeat:LPA.base+LPA.nextBeat-pre;
-      if(LPA.click || LPA.nextBeat<pre) lyPaClick(c.currentTime+Math.max(0,(bt-now)/1000), Math.round(absBeat)%LPA.bpb===0); LPA.nextBeat++; } };
-  LPA.timer=setInterval(sched,25); sched();
-  const step=()=>{ if(!LPA.on) return; const beat=(performance.now()-LPA.t0)/LPA.beatMs; const lab=document.getElementById("lpaBeat");
-    if(beat<pre){ if(lab) lab.textContent= beat<0?"":"Count-in "+(Math.floor(beat)+1); }
-    else { const ab=LPA.base+beat-pre; let i=LPA.i; while(i+1<LPA.starts.length && LPA.starts[i+1]-pre<=ab) i++;
-      if(i!==LPA.cur){ LPA.cur=i; lyPaMark(i); } if(lab) lab.textContent="Beat "+(Math.floor(ab)%LPA.bpb+1);
-      if(ab>=LPA.total-pre){ lyPaStop(true); return; } }
-    LPA.raf=requestAnimationFrame(step); };
-  LPA.cur=-1; LPA.raf=requestAnimationFrame(step); lyPaUI(); lyWake();
-}
-function lyPaStop(done){ LPA.on=false; clearInterval(LPA.timer); cancelAnimationFrame(LPA.raf); if(done){ LPA.i=0; document.querySelectorAll("#lyx .lynow").forEach(x=>x.classList.remove("lynow")); } else if(LPA.cur>=0) LPA.i=LPA.cur; lyPaUI(); const lab=document.getElementById("lpaBeat"); if(lab) lab.textContent=done?"Finished":""; }
+    <div class="sp-row">${bandToggles()}</div>`; }
 document.addEventListener("click", ev=>{
-  const b=ev.target.closest("[data-lpa]"); if(b){ const a=b.dataset.lpa;
-    if(a==="stage"){ stgOpen(); return; }
-    if(a==="go"){ LPA.on?lyPaStop():lyPaStart(); return; }
-    if(a==="+5"||a==="-5"){ LPA.bpm=Math.max(30,Math.min(240,LPA.bpm+(+a))); try{ localStorage.setItem("fw-lpa-"+LY.s.id,LPA.bpm); }catch(e){} if(LPA.on){ lyPaStop(); lyPaStart(); } else lyPaUI(); return; }
-    return; }
-  if(false){ const ch=null; if(ch){ if(!LPA.tl.length) LPA.tl=lyBuildTimeline(); const i=LPA.tl.findIndex(e=>e.els.includes(ch)); if(i>=0){ const was=LPA.on; if(was) lyPaStop(); LPA.i=i; lyPaMark(i); if(was) lyPaStart(); else { const lab=document.getElementById("lpaBeat"); if(lab) lab.textContent="Starts here"; } } } }
+  if(ev.target.closest('[data-lpa="stage"]')) stgOpen();
 });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden" && STG.on) stgStop(); });
 document.addEventListener("change", ev=>{ const b=ev.target.closest("[data-lpa]"); if(!b) return; LPA[b.dataset.lpa]=b.checked; if(b.dataset.lpa==="click" && STG.on && STG.gain && STG.ctx){ try{ STG.gain.gain.setValueAtTime(b.checked?1:0,STG.ctx.currentTime); }catch(e){} } document.querySelectorAll(`[data-lpa="${b.dataset.lpa}"]`).forEach(x=>{ if(x!==b) x.checked=b.checked; });
   try{ localStorage.setItem("fw-lpa-opts",JSON.stringify({click:LPA.click,count:LPA.count,hear:LPA.hear,drums:LPA.drums,bass:LPA.bass})); }catch(e){}
   if((b.dataset.lpa==="drums"||b.dataset.lpa==="bass") && STG.on && STG.ctx){ STG.barCursor=Math.floor(Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base)/LPA.bpb+1)*LPA.bpb; } if(b.dataset.lpa==="hear" && STG.on && STG.ctx){ STG.hitCursor=Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base); } });
-function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); LPA.i=0; LPA.tl=[]; LPA.on=false; STG.i=0; STG.steps=[];
+function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); STG.i=0; STG.steps=[];
   try{ const o=JSON.parse(localStorage.getItem("fw-lpa-opts")||"{}"); if("click" in o) LPA.click=o.click; if("count" in o) LPA.count=o.count; if("hear" in o) LPA.hear=o.hear; if("drums" in o) LPA.drums=o.drums; if("bass" in o) LPA.bass=o.bass; }catch(e){} lyPaUI(); }
 
 /* ----- hands-free play-along: one bar at a time, advancing with the metronome ----- */
@@ -1834,17 +1775,10 @@ document.addEventListener("click", ev=>{
 });
 
 /* strum picker + heard strums */
-const STRUM_CHOICES=[["D-D-D-D-","Down on every beat"],["D-DU-UDU","Pop / folk (most common)"],["D-DUDUDU","Driving"],["DUDUDUDU","Steady 8ths"],["D--UDU","6/8 sway"],["D-DUDU","Waltz (3/4)"],["D---D---","Slow, two per bar"],["D-xU-UxU","With muted chucks (x)"]];
 function stgPickOpen(){
   const el=document.getElementById("stgPick"); if(!el) return; if(!el.hidden){ el.hidden=true; el.innerHTML=""; return; }
   const st0=STG.steps[STG.i]||{};
   sbOpen(el, st0.strum, st0.count, (pat,cnt)=>stgSetPattern(pat,SB.target,cnt), "", null, st0.sec||"");
-  return;
-  const st=STG.steps[STG.i]||{}; el.innerHTML=`<p class="note" style="margin:0 0 6px">Strum for <b>${esc(st.sec||"this song")}</b>. D = down, U = up, - = miss a beat, x = muted chuck.</p>
-    <div class="stg-choices">${STRUM_CHOICES.map(([p,n])=>`<button class="btn sm ${st.strum===p?"primary":""}" data-stgpat="${p}"><span class="keycap">${p}</span> ${esc(n)}</button>`).join("")}</div>
-    <div class="row" style="margin-top:6px"><input id="stgPatIn" placeholder="Your own, e.g. D-DU-UDU" style="flex:1;font-family:var(--f-mono)" value="${esc(st.strum||"")}"><button class="btn sm primary" data-stgpat="__own">Use</button></div>
-    <label class="lypa-tog" style="margin-top:6px"><input type="checkbox" id="stgPatAll"> Use for the whole song</label>`;
-  el.hidden=false;
 }
 function stgSetPattern(pat, mode, count){
   pat=String(pat||"").trim(); if(!pat || !/^[DUdux\-|. ]+$/.test(pat)){ toast("Use D, U, - and x, like D-DU-UDU"); return; }
@@ -1854,7 +1788,6 @@ function stgSetPattern(pat, mode, count){
   const keep=STG.i, was=STG.on; if(was) stgStop(); STG.steps=stgBuild(); STG.i=Math.min(keep,STG.steps.length-1); stgRender();
   toast(mode==="all"?"Strum set for the whole song":mode.startsWith("type:")?`Strum set for all ${TYPE_LABEL[mode.slice(5)]||mode.slice(5)+"s"} (${res.n})`:"Strum set for "+(st.sec||"this section")); if(was) stgStart();
 }
-document.addEventListener("click", ev=>{ const b=ev.target.closest("[data-stgpat]"); if(!b) return; const v=b.dataset.stgpat==="__own"?(document.getElementById("stgPatIn")||{}).value:b.dataset.stgpat; stgSetPattern(v, "this"); });
 const OPEN_HZ=[82.41,110,146.83,196,246.94,329.63];
 function chordFrets(name){ const d=STG.defs&&STG.defs[name]; if(d) return [...d.toLowerCase()].map(c=>c==="x"?-1:+c);
   if(SHAPES[name]) return [...SHAPES[name]].map(c=>c==="x"?-1:+c);
@@ -1872,8 +1805,6 @@ function strumBuffer(c, chord, dir){
     for(let t=off;t<len;t++){ const nx=(i+1)%N; d[t]+=ring[i]*amp*(t-off<len*0.8?1:(len-t)/(len*0.2)); ring[i]=(ring[i]+ring[nx])*0.5*0.996; i=nx; } });
   STRUM_CACHE[key]=buf; return buf;
 }
-function stgHits(){ // the pattern's hits as beat offsets within one cycle
-  const st=STG.steps[STG.i]; return st; }
 function stgScheduleStrums(){
   if(!STG.on || !LPA.hear || !STG.ctx) return; const c=STG.ctx, beatSec=60/LPA.bpm, ahead=c.currentTime+0.35;
   while(true){
@@ -1934,7 +1865,7 @@ function sheetClear(){ document.querySelectorAll("#lyx .lycur,#lyx .lynow").forE
 function sheetMark(){
   sheetClear(); const st=STG.steps[STG.i]; if(!st) return; const root=document.querySelector("#lyx .lysheet.play"); if(!root) return; const els=[];
   if(st.tabLi!=null) root.querySelectorAll(`[data-li="${st.tabLi}"]`).forEach(e=>els.push(e));
-  if(st.barsLi!=null) root.querySelectorAll(`[data-li="${st.barsLi}"]`).forEach(e=>{ els.push(e); const bs=[...e.querySelectorAll("b")]; const ci=bs.findIndex(b=>b.textContent===st.chords[0]); });
+  if(st.barsLi!=null) root.querySelectorAll(`[data-li="${st.barsLi}"]`).forEach(e=>{ els.push(e); });
   if(st.line && st.line.li!=null) root.querySelectorAll(`[data-li="${st.line.li}"]`).forEach(e=>{ els.push(e);
     if(st.hl>=0){ const flow=e.classList.contains("lyflow") ? [...e.querySelectorAll(".lyseg b")].filter(b=>b.textContent.trim() && b.textContent!=="\u200b") : [...e.querySelectorAll(".mc")]; if(flow[st.hl]) flow[st.hl].classList.add("lynow"); } });
   els.forEach(e=>e.classList.add("lycur"));
@@ -1961,7 +1892,7 @@ document.addEventListener("click", ev=>{
 });
 
 function stgOpen(){ if(STG.on && STG.view==="sheet") stgStop(); sheetClear(); STG.view="stage";
-  LPA.tl=[]; const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
+  const t=lyTempo(); LPA.bpb=t.bpb; if(!LPA.bpm) LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm);
   STG.defs={}; lyParse(LY.text).forEach(r=>{ if(r.k==="define"){ const m=r.t.match(/^(\S+)\s+([x0-9]{6})/i); if(m) STG.defs[m[1]]=m[2]; } });
   STG.steps=stgBuild(); STG.i=0; STG.on=false; lyStopScroll();
   const h=document.createElement("div"); h.id="stg"; h.className="stg";
@@ -2113,7 +2044,7 @@ document.addEventListener("click", ev=>{
   if(a==="new"||a==="text"||a==="place"||a==="play"){
     if(!LY.mode && s) return lyOpen(s, a);
     if(LY.mode==="text"||LY.mode==="new"){ const ta=document.getElementById("lyTxt"); if(ta) LY.text=ta.value; }
-    LY.mode=a; lyStopScroll(); if(LPA.on) lyPaStop(true); if(a==="place" && !LY.sel){ LY.sel=lyPalette().base[0]||"G"; } lyDraw(); return; }
+    LY.mode=a; lyStopScroll(); if(a==="place" && !LY.sel){ LY.sel=lyPalette().base[0]||"G"; } lyDraw(); return; }
   if(a==="close"){ if(LY.mode==="text"||LY.mode==="new"){ const ta=document.getElementById("lyTxt"); if(ta && ta.value!==LY.text){ LY.text=ta.value; lySave(true); } } lyClose(); return; }
   if(a==="totap"){ const ta=document.getElementById("lyTxt"); const before=ta.value; LY.text=lyImport(before);
     const mp=lyMapFor(LY.s); if(mp && LY.text.trim() && !lyChordsUsed(LY.text).length){ LY.text=lyApplyMap(LY.text,mp); lySave(true); LY.mode="place"; LY.sel=lyPalette().base[0]||"G"; lyDraw(); toast("Chords and strums placed from Fretwise's chord map. Tap any word to adjust."); return; } if(!LY.text.trim()){ toast("Paste some lyrics first"); return; }
@@ -2610,8 +2541,7 @@ function clVoicings(root,qid){
 function parseChord(n){
   const m=String(n).match(/^([A-G])(#|b)?(maj7|m7b5|m7|m6|maj|m|7sus4|7|sus2|sus4|add9|6|9|dim7|dim|aug|5)?$/); if(!m) return null;
   let r={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]] + (m[2]==="#"?1:m[2]==="b"?-1:0); r=(r+12)%12;
-  let q=m[3]||"maj"; if(q==="maj") q="maj";
-  return {root:r,q};
+  return {root:r,q:m[3]||"maj"};
 }
 function libFirst(name){ const p=parseChord(name); if(!p) return null; const v=clVoicings(p.root,p.q); return v.length?v[0].fr:null; }
 function chordDiagram(fr,label){
