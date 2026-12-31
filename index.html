@@ -627,6 +627,7 @@ button.lysec{font:700 .72em var(--f-display);text-transform:uppercase;letter-spa
 (() => {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isoD=d=>{ const z=new Date(d.getTime()-d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };   // the date where you are, not in London
 const PRI = ["High","Medium","Backlog"];
 const STATUSES = ["Backlog","Learning","Comfortable","Performance Ready","Mastered"];
 const DIFFS = ["Beginner","Easy","Moderate","Hard"];
@@ -1071,13 +1072,9 @@ function logEntries(){
 }
 function renderLog(){
   const es = logEntries();
-  const today = new Date(); const iso = d => d.toISOString().slice(0,10);
-  const wk = new Date(today); wk.setDate(today.getDate()-6);
-  const week = es.filter(e=>e.date>=iso(wk)).reduce((a,e)=>a+e.min,0);
-  const total = es.reduce((a,e)=>a+e.min,0);
-  const days = new Set(es.map(e=>e.date)); let streak=0; const d=new Date(today);
-  if(!days.has(iso(d))) d.setDate(d.getDate()-1);
-  while(days.has(iso(d))){ streak++; d.setDate(d.getDate()-1); }
+  const wk = new Date(); wk.setDate(wk.getDate()-6);
+  const week = es.filter(e=>e.date>=isoD(wk)).reduce((a,e)=>a+e.min,0);
+  const total = es.reduce((a,e)=>a+e.min,0), streak = streakNow();
   $("#logStats").innerHTML = `<div><b>${week}</b> min<br><span class="note">last 7 days</span></div><div><b>${streak}</b> day${streak===1?"":"s"}<br><span class="note">current streak</span></div><div><b>${(total/60).toFixed(1)}</b> hrs<br><span class="note">all time</span></div><div><b>${es.length}</b><br><span class="note">sessions logged</span></div>`;
   $("#logList").innerHTML = es.length ? es.slice(0,60).map(e=>`<div class="logitem"><span class="d">${esc(e.date)}</span><div><b>${esc(e.focus)}</b>${e.song?` · ${esc(e.song)}`:""}${e.note?`<div class="note">${esc(e.note)}</div>`:""}</div><span class="m">${e.min}m <button class="btn sm ghost" data-dellog="${e._k}|${e._i}" aria-label="Delete session">×</button></span></div>`).join("")
     : `<div class="empty" style="padding:14px">No sessions yet. Log today's practice above, or use "Log practice" on any song.</div>`;
@@ -1177,7 +1174,7 @@ function openSong(id){
     patchSong(s,patch);
   });
   $("#quickLog").onsubmit = ev => { ev.preventDefault();
-    addLog({date:new Date().toISOString().slice(0,10),min:Math.max(1,+$("#qlMin").value||15),focus:$("#qlFocus").value,song:clean(s.t),songId:String(s.id),note:""}); };
+    addLog({date:isoD(new Date()),min:Math.max(1,+$("#qlMin").value||15),focus:$("#qlFocus").value,song:clean(s.t),songId:String(s.id),note:""}); };
   $("#editForm").onsubmit = ev => { ev.preventDefault();
     patchSong(s,{genre:$("#edGenre").value,k:$("#edK").value.trim(),capo:String(+$("#edCapo").value||0),df:$("#edDf").value,ch:$("#edCh").value,strum:$("#edStrum").value.trim(),notes:$("#edNotes").value});
     toast("Saved"); };
@@ -2228,7 +2225,7 @@ document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && $("#layer").i
 $("#logForm").onsubmit = ev => { ev.preventDefault();
   addLog({date:$("#lgDate").value,min:Math.max(1,+$("#lgMin").value||20),focus:$("#lgFocus").value,song:$("#lgSong").value.trim(),note:$("#lgNote").value.trim()});
   $("#lgNote").value=""; $("#lgSong").value=""; };
-$("#lgDate").value = new Date().toISOString().slice(0,10);
+$("#lgDate").value = isoD(new Date());
 function syncFilters(){ $("#q").value=F.q; $("#fPl").value=F.pl; $("#fGenre").value=F.genre||""; $("#fPri").value=F.pri; $("#fSt").value=F.st; $("#fDf").value=F.df; $("#fCs").value=F.cs; $("#fCapo").value=F.capo; $("#fDec").value=F.dec; $("#fFav").value=F.fav; }
 
 /* ---------- tuner ---------- */
@@ -3524,14 +3521,14 @@ function paFinish(){
   const d=paData(), best={...(d.best||{})}, chords={...(d.chords||{})}, hist=[...(d.hist||[])];
   const prev=best[ex.id]; let isPB=false;
   if(scored){
-    if(!prev || acc>prev.acc){ best[ex.id]={acc,stars,bpm:PA.bpm,date:new Date().toISOString().slice(0,10)}; isPB=true; }
+    if(!prev || acc>prev.acc){ best[ex.id]={acc,stars,bpm:PA.bpm,date:isoD(new Date())}; isPB=true; }
     if(ex.type==="chords") PA.ev.forEach(e=>{ const c=chords[e.c]||{hit:0,tot:0}; c.tot++; if(e.res!=="miss") c.hit++; chords[e.c]=c; });
     hist.unshift({id:ex.id,acc,stars,bpm:PA.bpm,t:Date.now()}); hist.length=Math.min(hist.length,60);
     save("pa",{best,chords,hist});
   }
   // log the time
   const mins=Math.max(1,Math.round(elapsed/60));
-  addLog({date:new Date().toISOString().slice(0,10),min:mins,focus:ex.type==="notes"?"Riffs & intros":"Chord changes",song:ex.n,note:scored?`Play-along ${acc}% at ${PA.bpm} bpm`:"Play-along (listening off)"});
+  addLog({date:isoD(new Date()),min:mins,focus:ex.type==="notes"?"Riffs & intros":"Chord changes",song:ex.n,note:scored?`Play-along ${acc}% at ${PA.bpm} bpm`:"Play-along (listening off)"});
   const misses=PA.ev.filter(e=>e.res==="miss").map(e=>e.c||(["E","A","D","G","B","e"][e.s]+" string fret "+e.f));
   const missTxt=[...new Set(misses)].slice(0,6);
   $("#paStage").innerHTML=`<div class="sec" style="margin-top:0;text-align:center">
@@ -3646,7 +3643,6 @@ function pathState(){
   return PATH.map(st=>{ const items=st.items.map(id=>({id,...itemInfo(id)})); return {n:st.n,items,done:items.filter(i=>i.done).length}; });
 }
 function logByDay(){ const m={}; logEntries().forEach(e=>{ m[e.date]=(m[e.date]||0)+e.min; }); return m; }
-const isoD=d=>{ const z=new Date(d.getTime()-d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
 function streakNow(){ const days=logByDay(); let s=0; const d=new Date(); if(!days[isoD(d)]) d.setDate(d.getDate()-1); while(days[isoD(d)]){ s++; d.setDate(d.getDate()-1); } return s; }
 function bestStreak(){ const ds=Object.keys(logByDay()).sort(); let b=0,c=0,prev=null; ds.forEach(x=>{ const t=new Date(x+"T00:00"); c = prev && (t-prev)/864e5===1 ? c+1 : 1; b=Math.max(b,c); prev=t; }); return b; }
 function calSet(){ return docs.cal || {anchor:"",pattern:"2,2,2,4",block:0,home:25,swing:10}; }
@@ -3681,7 +3677,14 @@ function badges(){
    ["ready","Gig ready","A song at Performance Ready",allSongs().some(s=>["Performance Ready","Mastered"].includes(eff(s).status))]
   ];
 }
-let calMonth=null;
+let calMonth=null, dayShown=isoD(new Date());
+// Home-screen apps stay open for days: move on to the new day once nothing is being used or typed
+function checkDay(){
+  const d=isoD(new Date()); if(d===dayShown || document.visibilityState!=="visible" || appBusy()) return;
+  if($("#lgDate").value===dayShown) $("#lgDate").value=d;
+  dayShown=d; calMonth=null; renderLog(); if(view==="today") renderToday();
+}
+document.addEventListener("visibilitychange", checkDay); setInterval(checkDay, 60000);
 function calendarHTML(){
   const today=new Date(); if(!calMonth) calMonth=new Date(today.getFullYear(),today.getMonth(),1);
   const y=calMonth.getFullYear(), mo=calMonth.getMonth(), first=new Date(y,mo,1), days=new Date(y,mo+1,0).getDate();
