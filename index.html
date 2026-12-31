@@ -1185,7 +1185,7 @@ function openSong(id){
     $("#delYes").onclick = () => { save(s.id,null); closeSheet(); toast("Song removed"); };
   };
 }
-/* ---------- lyric + chord sheets (the person's own pasted words, kept on their devices only) ---------- */
+/* ---------- lyric + chord sheets (the person's own pasted words: on their devices, and in their own sync if it's on) ---------- */
 const LY_CHORD=/^(?:N\.?C\.?|[A-G](?:#|b)?(?:maj|min|mi|m|M|dim|aug|sus|add|\+|°|ø)?(?:6\/9|\d*)(?:\(?(?:sus|add|maj|no|b|#)?\d+\)?)*(?:\/[A-G](?:#|b)?)?)$/;
 const lyNorm=t=>String(t).replace(/♯/g,"#").replace(/♭/g,"b");
 const lyUnparen=t=>t.replace(/^\((.*)\)$/,"$1");
@@ -1535,7 +1535,7 @@ function lySongPanel(s,e){ setTimeout(()=>pdfFill(s.id),0);
     <div class="row" style="margin-top:10px"><button class="btn primary" data-ly="play">▶ Play along with words</button><button class="btn" data-ly="place">Place chords</button><button class="btn ghost" data-ly="text">Edit text</button></div>
     <div class="row" style="margin-top:8px" data-pdfslot="${s.id}"></div></div>`;
   return `<div class="sec" id="lyPanel"><h3>Lyrics &amp; chords</h3>
-    <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved only on your devices.</p>
+    <p class="note" style="margin:0 0 10px">Make your own sheet with the chord changes sitting on the words. Copy the lyrics from a lyrics site (or chords and words together from a chord site), paste them in, then tap words to drop chords on them. Your sheet is saved with your own progress and isn't shared.</p>
     <ol class="note" style="margin:0 0 10px;padding-left:20px"><li>Tap <b>Find the lyrics</b> and copy the words from that page.</li><li>Tap <b>Make a chord sheet</b> and paste them in.</li><li>Tap a chord, then tap the word you change on. Repeat, then tap <b>Done</b>.</li></ol>
     <div class="row"><button class="btn primary" data-ly="new">Make a chord sheet</button><a class="btn" href="${link("lyrics",s)}" target="_blank" rel="noopener">Find the lyrics</a><a class="btn" href="${link("chords",s)}" target="_blank" rel="noopener">Find chords + words</a><a class="btn" href="${link("tabs",s)}" target="_blank" rel="noopener">Find tabs</a></div>
     <div class="row" style="margin-top:8px" data-pdfslot="${s.id}"></div>
@@ -3394,7 +3394,7 @@ const GUIDE=[
    ["Add it to your Home Screen","On iPhone or iPad, open Fretwise in Safari, tap Share, then Add to Home Screen. It then opens full screen like an app, and works offline after the first visit."],
    ["Allow the microphone","The tuner and play-along listen to your guitar. Tap Allow when asked. Nothing is recorded or sent anywhere."],
    ["Set your roster","Today → Practice calendar → set your swing pattern and a swing start date. Daily goals then switch between swing days and home days."],
-   ["Back up now and then","Progress is saved on each device. Today → Back up or move your progress lets you copy it to your other devices."]],go:["#today","Open Today"]},
+   ["Use it on more than one device","Progress is saved on each device. Today → Sync across your devices keeps your iPhone, iPad and computer the same. Back up or move your progress saves a copy to keep."]],go:["#today","Open Today"]},
  {id:"tune",t:"Tune your guitar",fig:()=>`<div class="gtune"><b>E2</b><div class="mtbar"><span class="mtzone"></span><i style="left:36%"></i></div><span class="note">String 6: flat, turn anticlockwise to raise</span></div>`,steps:[
    ["Listening tuner","Tuner → Start listening. Pluck one string and let it ring. The needle shows flat (left) or sharp (right); the green zone is in tune."],
    ["Which way to turn","The tip under the strings says clockwise or anticlockwise for your headstock (3 + 3 or 6 in-line). If the pitch goes the wrong way, turn the other way."],
@@ -3434,7 +3434,7 @@ const GUIDE=[
    ["It doesn't hear me","Allow the microphone (Settings → Apps → Safari → Microphone). Put the phone near the soundhole, play in a quiet room, and close Fretwise fully before trying again."],
    ["No sound from tones or the click","Turn the volume up. Headphones help a lot with low notes."],
    ["Songs won't load","Check you're online, then tap Try again. Work Wi-Fi sometimes blocks the site, so try mobile data."],
-   ["My progress is missing","The Home Screen app and Safari keep separate progress on iPhone. Use Back up → Restore to copy it across."]]}
+   ["My progress is missing","The Home Screen app and Safari keep separate progress on iPhone. Turn on sync in one and join with the code in the other, or use Back up → Restore to copy it across."]]}
 ];
 function renderGuide(){
   const el=$("#v-guide"); if(!el) return;
@@ -3750,7 +3750,7 @@ function toHex6(c){ c=String(c||"").trim(); if(/^#[0-9a-f]{6}$/i.test(c)) return
   const m=c.match(/\d+(\.\d+)?/g); return m&&m.length>=3?"#"+m.slice(0,3).map(n=>Math.round(+n).toString(16).padStart(2,"0")).join(""):"#888888"; }
 function themeHTML(){
   const t=fwTheme.get(), sel=t.preset||(t.colors?"custom":"rosewood"), cur=curColors();
-  return `<div class="sec" id="colours"><h3>Colours <span class="note">for this device</span></h3>
+  return `<div class="sec" id="colours"><h3>Colours <span class="note">${syncCode()?"synced to your devices":"for this device"}</span></h3>
     <div class="thm">${THEMES.map(x=>`<button type="button" data-thm="${x.id}" aria-pressed="${sel===x.id}"><span class="dots">${(x.c?[x.c.wood,x.c.accent,x.c.bg,x.c.ink]:x.dots).map(c=>`<i style="background:${c}"></i>`).join("")}</span>${esc(x.n)}</button>`).join("")}</div>
     <details${sel==="custom"?" open":""}><summary style="cursor:pointer;font-weight:600">Choose your own colours${sel==="custom"?' <span class="note">(in use)</span>':""}</summary>
       <div style="margin-top:8px">${fwTheme.KEYS.map(k=>`<label class="tcol"><span>${TLABELS[k]}</span><input type="color" data-tc="${k}" value="${cur[k]}" aria-label="${TLABELS[k]}"></label>`).join("")}</div>
