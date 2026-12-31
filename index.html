@@ -715,11 +715,11 @@ function allSongs(){ return customSongs().concat(SONGS); }
 function find(id){ return byId.get(String(id)) || customSongs().find(s=>s.id===id); }
 
 /* ---------- persistence ---------- */
-const queue = {};
+const queue = {}; let manySaves=false;   // true while restoring, so the page is redrawn once rather than for every song
 async function save(key, obj){
   if(obj===null){ delete docs[key]; syncTomb(key); } else { obj._t = Date.now(); docs[key] = obj; syncUntomb(key); }
   syncSoon();
-  renderAll();
+  if(!manySaves) renderAll();
   if(backend==="db"){
     const run = async () => {
       try{
@@ -3775,11 +3775,19 @@ function backupHTML(){
 function backupData(){ const extra={}; ["ilgl-fret","ilgl-metro","ilgl-tuner","ilgl-chords","fw-theme"].forEach(k=>{ try{ const v=localStorage.getItem(k); if(v) extra[k]=v; }catch(e){} }); return JSON.stringify({app:"guitar-library",v:1,saved:new Date().toISOString(),docs,extra}); }
 function restoreData(txt){
   let d; try{ d=JSON.parse(txt); }catch(e){ return "That isn't a valid backup. Copy the whole text again."; }
-  if(!d || d.app!=="guitar-library" || typeof d.docs!=="object") return "That doesn't look like a guitar library backup.";
-  Object.keys(docs).forEach(k=>{ if(!(k in d.docs)) save(k,null); });
-  Object.entries(d.docs).forEach(([k,v])=>save(k,v));
-  Object.entries(d.extra||{}).forEach(([k,v])=>{ try{ localStorage.setItem(k,v); }catch(e){} });
-  try{ fwTheme.apply(); }catch(e){}
+  const isObj=x=>!!x && typeof x==="object" && !Array.isArray(x);
+  if(!d || d.app!=="guitar-library" || !isObj(d.docs)) return "That doesn't look like a guitar library backup.";
+  // check everything first: a damaged backup must not replace good progress, or stop the app from opening
+  const good=([k,v])=>isObj(v) && (!k.startsWith("log_") || (Array.isArray(v.entries) && v.entries.every(e=>isObj(e) && /^\d{4}-\d\d-\d\d$/.test(e.date) && isFinite(e.min))))
+    && (!/^[sc]_/.test(k) || !v.steps || Array.isArray(v.steps)) && (k!=="pa" || !v.hist || Array.isArray(v.hist));
+  const list=Object.entries(d.docs);
+  if(!list.length) return "That backup is empty, so nothing was changed.";
+  if(!list.every(good)) return "That backup is damaged, so nothing was changed.";
+  manySaves=true;
+  try{ Object.keys(docs).forEach(k=>{ if(!(k in d.docs)) save(k,null); }); list.forEach(([k,v])=>save(k,v)); }finally{ manySaves=false; }
+  const live={"ilgl-fret":FB,"ilgl-metro":MT,"ilgl-tuner":T,"ilgl-chords":CLS};
+  Object.entries(d.extra||{}).forEach(([k,v])=>{ try{ const o=JSON.parse(v); if(k==="fw-theme") fwTheme.save(o); else if(live[k]){ Object.assign(live[k],o); localStorage.setItem(k,v); } }catch(e){} });
+  renderMetro(); renderAll();
   return "";
 }
 document.addEventListener("click", async ev=>{
