@@ -683,7 +683,7 @@ let backend = "local", db=null, uid=null;
 const LS_KEY="ilgl-state-v1";
 try{ Object.assign(docs, JSON.parse(localStorage.getItem(LS_KEY)||"{}")); }catch(e){}
 
-function clean(t){ return String(t).split(" - ")[0].replace(/\s*[\(\[][^)\]]*[\)\]]/g,"").trim(); }
+function clean(t){ return String(t).split(" - ")[0].replace(/\s*[\(\[][^)\]]*[\)\]]/g,"").trim() || String(t).trim(); }
 function firstArtist(a){ return String(a).split(",")[0].trim(); }
 function link(kind, s){
   const q = encodeURIComponent(clean(s.t)+" "+firstArtist(s.a));
@@ -929,7 +929,7 @@ function filtered(){
     case "df": return e.df?DIFFS.indexOf(e.df):9; case "st": return -STATUSES.indexOf(e.status);
     case "k": return String(e.k||"~"); default: return null; } };
   if(key==="ready") list.sort((a,b)=>{ const ea=eff(a),eb=eff(b);
-      return (b.custom-a.custom)||(eb.sheet-ea.sheet)||(a.pri-b.pri)||(b.pop-a.pop); });
+      return (!!b.custom-!!a.custom)||(eb.sheet-ea.sheet)||(a.pri-b.pri)||(b.pop-a.pop); });
   else list.sort((a,b)=>{ const x=val(a),y=val(b); return (x<y?-1:x>y?1:0)*d; });
   return list;
 }
@@ -2633,13 +2633,13 @@ function chordDiagram(fr,label){
 const CLS={root:"all",q:"ess",search:"",key:null,keyMode:"major",fav:[],vi:{}};
 try{ const sv=JSON.parse(localStorage.getItem("ilgl-chords")||"{}"); Object.assign(CLS,sv,{vi:{}}); }catch(e){}
 const saveCL=()=>{ try{ const {vi,...k}=CLS; localStorage.setItem("ilgl-chords",JSON.stringify(k)); }catch(e){} };
-function spell(pc,flat){ return (flat?["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"]:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"])[pc]; }
 /* a chord's notes by name: each degree has its own letter, so C minor is C Eb G, not C D# G */
 function chordNotes(rootName,q){
   const L="CDEFGAB", N=[0,2,4,5,7,9,11], at=n=>N[L.indexOf(n[0])]+(n[1]==="#"?1:n[1]==="b"?-1:0), root=at(rootName);
   return q[4].split(" ").map((d,i)=>{ const p=(root+q[3][i]+12)%12, l=(L.indexOf(rootName[0])+(+d.match(/\d+/)[0])-1)%7, off=((p-N[l]+18)%12)-6;
     return off===0?L[l]:off===1?L[l]+"#":off===-1?L[l]+"b":spell(p,off<0); }).join(" ");
 }
+function spell(pc,flat){ return (flat?["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"]:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"])[pc]; }
 function strumChord(fr){ stopHold(); let k=0; fr.forEach((f,s)=>{ if(f!==null){ pluck(T.a4*Math.pow(2,(STD[s]+f-69)/12),k*0.045); k++; } }); }
 function chordCard(root,qid,opts={}){
   const q=CL_Q.find(x=>x[0]===qid), vs=clVoicings(root,qid); if(!vs.length) return "";
@@ -3898,7 +3898,7 @@ const slowT=setTimeout(()=>{ loadNote.hidden=false; loadNote.innerHTML=`<h3>Stil
 fetch("songs.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }).then(data=>{
   clearTimeout(slowT); loadNote.hidden=true; $("#sync").textContent="Saved on this device";
   PLAYLISTS = data.playlists; if(Array.isArray(data.genres)) GENRES_LIST=data.genres;
-  SONGS = data.songs.map(r=>({id:String(r[0]),t:String(r[1]),a:String(r[2]),al:String(r[3]),y:r[4],d:r[5],pop:r[6],pl:r[7],pri:r[8],sp:r[9],
+  SONGS = data.songs.map(r=>({id:String(r[0]),t:String(r[1]),a:String(r[2]),al:String(r[3]),y:r[4],d:r[5],pop:r[6],pl:r[7],pri:r[8],sp:/^[A-Za-z0-9]{22}$/.test(r[9])?r[9]:"",   // a few songs have a cut-off Spotify id: search for those instead
     cs: r[10]?{k:r[10][0],c:r[10][1],ch:r[10][2],s:r[10][3],d:r[10][4],tip:r[10][5]}:null,
     g: r[11]!=null ? (GENRES_LIST[r[11]]||"Other") : "Other", au: !!r[12]}));
   SONGS.forEach(s=>byId.set(s.id,s));
