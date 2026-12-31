@@ -2633,16 +2633,21 @@ const CLS={root:"all",q:"ess",search:"",key:null,keyMode:"major",fav:[],vi:{}};
 try{ const sv=JSON.parse(localStorage.getItem("ilgl-chords")||"{}"); Object.assign(CLS,sv,{vi:{}}); }catch(e){}
 const saveCL=()=>{ try{ const {vi,...k}=CLS; localStorage.setItem("ilgl-chords",JSON.stringify(k)); }catch(e){} };
 function spell(pc,flat){ return (flat?["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"]:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"])[pc]; }
+/* a chord's notes by name: each degree has its own letter, so C minor is C Eb G, not C D# G */
+function chordNotes(rootName,q){
+  const L="CDEFGAB", N=[0,2,4,5,7,9,11], at=n=>N[L.indexOf(n[0])]+(n[1]==="#"?1:n[1]==="b"?-1:0), root=at(rootName);
+  return q[4].split(" ").map((d,i)=>{ const p=(root+q[3][i]+12)%12, l=(L.indexOf(rootName[0])+(+d.match(/\d+/)[0])-1)%7, off=((p-N[l]+18)%12)-6;
+    return off===0?L[l]:off===1?L[l]+"#":off===-1?L[l]+"b":spell(p,off<0); }).join(" ");
+}
 function strumChord(fr){ stopHold(); let k=0; fr.forEach((f,s)=>{ if(f!==null){ pluck(T.a4*Math.pow(2,(STD[s]+f-69)/12),k*0.045); k++; } }); }
 function chordCard(root,qid,opts={}){
   const q=CL_Q.find(x=>x[0]===qid), vs=clVoicings(root,qid); if(!vs.length) return "";
   const id=root+"|"+qid, i=Math.min(CLS.vi[id]||0,vs.length-1), v=vs[i];
   const name=(opts.spellName||CL_ROOTS[root])+q[2], fav=CLS.fav.includes(id);
-  const notes=q[3].map(x=>spell((root+x)%12,(opts.flat ?? ["Eb","F","Ab","Bb"].includes(CL_ROOTS[root])))).join(" ");
   return `<article class="chcard" data-cid="${id}">
     <header><h3 title="${esc(q[1])}">${esc(name)}</h3>${opts.num?`<span class="num">${opts.num}</span>`:`<button class="star ${fav?"on":""}" data-cfav="${id}" aria-label="${fav?"Remove from":"Add to"} my chords">${fav?"★":"☆"}</button>`}</header>
     ${chordDiagram(v.fr,name)}
-    <div class="notes">${notes}</div><div class="form">${esc(q[4])} · ${esc(q[1])}</div>
+    <div class="notes">${chordNotes(opts.spellName||CL_ROOTS[root],q)}</div><div class="form">${esc(q[4])} · ${esc(q[1])}</div>
     <div class="vrow"><button data-cv="${id}|-1" ${i===0?"disabled":""} aria-label="Previous voicing">‹</button><span>${esc(v.label)} · ${i+1}/${vs.length}</span><button data-cv="${id}|1" ${i>=vs.length-1?"disabled":""} aria-label="Next voicing">›</button></div>
     <button class="btn sm" data-cplay="${id}">▶ Play</button>
   </article>`;
@@ -2666,7 +2671,7 @@ function renderChords(){
     const flat=maj?[5,10,3,8,1].includes(k):[2,7,0,5,10,3].includes(k);
     keyHtml=`<h2 class="page">Chords in ${spell(k,flat)} ${maj?"major":"minor"}</h2>
       <p class="lead">The seven chords that belong to this key. ${maj?"I, IV, V and vi are the big four used in most pop, rock and folk songs.":"i, iv, v (often played as V) and VI, VII are the usual moves in minor-key songs."}</p>
-      <div class="chgrid">${deg.map((d,i)=>chordCard((k+d)%12,qq[i],{num:nums[i],spellName:spell((k+d)%12,flat),flat})).join("")}</div>`;
+      <div class="chgrid">${deg.map((d,i)=>chordCard((k+d)%12,qq[i],{num:nums[i],spellName:spell((k+d)%12,flat)})).join("")}</div>`;
   }
   $("#v-chords").innerHTML=`
     <h2 class="page">Chord library</h2>
