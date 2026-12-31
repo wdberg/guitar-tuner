@@ -1176,7 +1176,8 @@ function openSong(id){
   $("#quickLog").onsubmit = ev => { ev.preventDefault();
     addLog({date:isoD(new Date()),min:Math.max(1,+$("#qlMin").value||15),focus:$("#qlFocus").value,song:clean(s.t),songId:String(s.id),note:""}); };
   $("#editForm").onsubmit = ev => { ev.preventDefault();
-    patchSong(s,{genre:$("#edGenre").value,k:$("#edK").value.trim(),capo:String(+$("#edCapo").value||0),df:$("#edDf").value,ch:$("#edCh").value,strum:$("#edStrum").value.trim(),notes:$("#edNotes").value});
+    const vals={genre:$("#edGenre").value,k:$("#edK").value.trim(),capo:String(+$("#edCapo").value||0),df:$("#edDf").value,ch:$("#edCh").value,strum:$("#edStrum").value.trim(),notes:$("#edNotes").value};
+    ev.target.reset(); patchSong(s,vals);
     toast("Saved"); };
   const del = $("#delCustom");
   if(del) del.onclick = () => {
@@ -2181,7 +2182,13 @@ function renderAll(){
   if(view==="today") renderToday();
   if(view==="skills") renderSkills();
   if(openId && $("#layer").innerHTML){ const sc=$(".sheet")?.scrollTop||0; const active=document.activeElement?.id;
-    if(!["edK","edCapo","edCh","edStrum","edNotes","qlMin"].includes(active)){ openSong(openId); const s2=$(".sheet"); if(s2) s2.scrollTop=sc; } }
+    if(!["edK","edCapo","edCh","edStrum","edNotes","qlMin"].includes(active)){ const typed=unsavedFields("#editForm,#quickLog"); openSong(openId);
+      typed.forEach(([id,v])=>{ const x=document.getElementById(id); if(x){ x.value=v; const d=x.closest("details"); if(d) d.open=true; } });
+      const s2=$(".sheet"); if(s2) s2.scrollTop=sc; } }
+}
+// what's been typed or picked in these forms but not saved yet, as [id, value]
+function unsavedFields(forms){
+  return [...document.querySelectorAll(forms)].flatMap(f=>[...f.elements]).filter(x=>x.id && (x.tagName==="SELECT" ? [...x.options].some(o=>o.defaultSelected) ? !x.options[x.selectedIndex].defaultSelected : x.selectedIndex>0 : "defaultValue" in x && x.value!==x.defaultValue)).map(x=>[x.id,x.value]);
 }
 let view="today";
 function route(){
@@ -2219,7 +2226,7 @@ document.addEventListener("click", ev=>{
 });
 document.addEventListener("change", ev=>{
   const l = ev.target.closest("[data-lesson]");
-  if(l){ const done={...((docs.lessons&&docs.lessons.done)||{})}; done[l.dataset.lesson]=l.checked; save("lessons",{done}); }
+  if(l){ const done={...((docs.lessons&&docs.lessons.done)||{})}, links=$("#sitesForm") && readSitesForm(); done[l.dataset.lesson]=l.checked; save("lessons",{done}); if(links && view==="lessons") docsTemp(links); }
 });
 document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && $("#layer").innerHTML) closeSheet(); });
 $("#logForm").onsubmit = ev => { ev.preventDefault();
@@ -3443,7 +3450,8 @@ async function checkUpdate(force){
 function appBusy(){
   const a=document.activeElement, typing=a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type!=="checkbox" && a.type!=="range";
   const results = view==="play" && !!document.querySelector("#paStage .bigacc");
-  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId || !!(typeof LY!=="undefined" && LY.mode);
+  return PA.running || results || !!mtunRaf || MT.on || !!document.querySelector(".tour") || !!document.getElementById("paTap") || typing || !!openId || !!$("#addForm") || (sitesEditing && view==="lessons")
+    || !!($("#lgSong").value || $("#lgNote").value) || (view==="today" && (unsavedFields("#calForm,#syncJoin").length>0 || !!$("#bkText")?.value)) || !!(typeof LY!=="undefined" && LY.mode);
 }
 let updWait=null;
 // Reload by itself at most once for each new version. If the phone still serves the old copy after that
@@ -3685,6 +3693,7 @@ function checkDay(){
   dayShown=d; calMonth=null; renderLog(); if(view==="today") renderToday();
 }
 document.addEventListener("visibilitychange", checkDay); setInterval(checkDay, 60000);
+function blockOpts(pattern,block){ const blocks=String(pattern).split(","); return blocks.map((w,i)=>i%2===0?`<option value="${i}" ${+block===i?"selected":""}>Swing ${i/2+1}: ${w} weeks, then ${blocks[i+1]||blocks[0]} weeks home</option>`:"").join(""); }
 function calendarHTML(){
   const today=new Date(); if(!calMonth) calMonth=new Date(today.getFullYear(),today.getMonth(),1);
   const y=calMonth.getFullYear(), mo=calMonth.getMonth(), first=new Date(y,mo,1), days=new Date(y,mo+1,0).getDate();
@@ -3693,7 +3702,6 @@ function calendarHTML(){
   for(let d=1;d<=days;d++){ const ds=isoD(new Date(y,mo,d)), m=byDay[ds]||0, k=dayKind(ds), g=goalFor(ds), lvl=m?Math.min(3,1+Math.floor(2*m/g)):0;
     cells+=`<span class="cday ${k||""} l${lvl} ${ds===tISO?"today":""}" title="${ds}: ${m} min${k?` · ${k==="swing"?"on swing":"home"}`:""}"><b>${d}</b>${m?`<i>${m}</i>`:""}</span>`; }
   const months=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const blocks=String(c.pattern).split(",");
   return `<div class="sec"><h3>Practice calendar <span class="row" style="gap:4px"><button class="btn sm" data-calm="-1" aria-label="Previous month">‹</button><span class="note">${months[mo]} ${y}</span><button class="btn sm" data-calm="1" aria-label="Next month">›</button></span></h3>
     <div class="cal"><span class="chd">M</span><span class="chd">T</span><span class="chd">W</span><span class="chd">T</span><span class="chd">F</span><span class="chd">S</span><span class="chd">S</span>${cells}</div>
     <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>Goal met</span><span><i style="background:var(--accent-soft)"></i>Some practice</span>${c.anchor?`<span><i class="lgswing"></i>On swing (goal ${c.swing} min)</span><span><i class="lghome"></i>Home (goal ${c.home} min)</span>`:""}</div>
@@ -3701,7 +3709,7 @@ function calendarHTML(){
       <form id="calForm" class="grid2" style="margin-top:10px">
         <label class="f">Roster pattern (weeks)<select id="calPat">${[["2,2,2,4","2 on · 2 off · 2 on · 4 off"],["2,2","2 on · 2 off"],["1,1","1 on · 1 off"],["2,1","2 on · 1 off"],["3,1","3 on · 1 off"],["4,4","4 on · 4 off"]].map(([v,l])=>`<option value="${v}" ${c.pattern===v?"selected":""}>${l}</option>`).join("")}</select></label>
         <label class="f">First day of a swing<input type="date" id="calAnchor" value="${esc(c.anchor)}"></label>
-        <label class="f">That swing is<select id="calBlock">${blocks.map((w,i)=>i%2===0?`<option value="${i}" ${+c.block===i?"selected":""}>Swing ${i/2+1}: ${w} weeks, then ${blocks[i+1]||blocks[0]} weeks home</option>`:"").join("")}</select></label>
+        <label class="f">That swing is<select id="calBlock">${blockOpts(c.pattern,c.block)}</select></label>
         <label class="f">Goal on swing (min)<input type="number" id="calSwing" min="0" max="240" value="${c.swing}"></label>
         <label class="f">Goal at home (min)<input type="number" id="calHome" min="0" max="240" value="${c.home}"></label>
         <div style="align-self:end"><button class="btn primary" type="submit">Save roster</button></div>
@@ -3776,7 +3784,7 @@ document.addEventListener("click", async ev=>{
 document.addEventListener("change", ev=>{ if(ev.target.id==="bkFile" && ev.target.files[0]){ const r=new FileReader(); r.onload=()=>{ $("#bkText").value=String(r.result||""); }; r.readAsText(ev.target.files[0]); } });
 document.addEventListener("submit", ev=>{ if(ev.target.id!=="calForm") return; ev.preventDefault();
   save("cal",{pattern:$("#calPat").value,anchor:$("#calAnchor").value,block:+$("#calBlock").value||0,swing:Math.max(0,+$("#calSwing").value||10),home:Math.max(0,+$("#calHome").value||25)}); toast("Roster saved"); });
-document.addEventListener("change", ev=>{ if(ev.target.id==="calPat"){ const c={...calSet(),pattern:ev.target.value,block:0}; docs.cal=c; renderToday(); } });
+document.addEventListener("change", ev=>{ if(ev.target.id==="calPat") $("#calBlock").innerHTML=blockOpts(ev.target.value,0); });
 document.addEventListener("click", ev=>{
   const m=ev.target.closest("[data-calm]"); if(m){ calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(+m.dataset.calm),1); renderToday(); return; }
   const fb=ev.target.closest("[data-gofb]"); if(fb){ const L=FB_LESSONS.find(x=>x.id===fb.dataset.fbl); if(L&&L.set){ Object.assign(FB,L.set); saveFB(); } location.hash="fretboard"; }
