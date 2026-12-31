@@ -1673,11 +1673,11 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 document.addEventListener("change", ev=>{ const b=ev.target.closest("[data-lpa]"); if(!b) return; LPA[b.dataset.lpa]=b.checked; if(b.dataset.lpa==="click" && STG.on && STG.gain && STG.ctx){ try{ STG.gain.gain.setValueAtTime(b.checked?1:0,STG.ctx.currentTime); }catch(e){} } document.querySelectorAll(`[data-lpa="${b.dataset.lpa}"]`).forEach(x=>{ if(x!==b) x.checked=b.checked; });
   try{ localStorage.setItem("fw-lpa-opts",JSON.stringify({click:LPA.click,count:LPA.count,hear:LPA.hear,drums:LPA.drums,bass:LPA.bass})); }catch(e){}
   if((b.dataset.lpa==="drums"||b.dataset.lpa==="bass") && STG.on && STG.ctx){ STG.barCursor=Math.floor(Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base)/LPA.bpb+1)*LPA.bpb; } if(b.dataset.lpa==="hear" && STG.on && STG.ctx){ STG.hitCursor=Math.max(STG.base,(STG.ctx.currentTime-STG.tc0)/(60/LPA.bpm)-STG.pre+STG.base); } });
-function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); LPA.i=0; LPA.tl=[]; LPA.on=false;
+function lyPaInit(){ const t=lyTempo(); LPA.bpb=t.bpb; LPA.bpm=+(localStorage.getItem("fw-lpa-"+LY.s.id)||t.bpm); LPA.i=0; LPA.tl=[]; LPA.on=false; STG.i=0; STG.steps=[];
   try{ const o=JSON.parse(localStorage.getItem("fw-lpa-opts")||"{}"); if("click" in o) LPA.click=o.click; if("count" in o) LPA.count=o.count; if("hear" in o) LPA.hear=o.hear; if("drums" in o) LPA.drums=o.drums; if("bass" in o) LPA.bass=o.bass; }catch(e){} lyPaUI(); }
 
 /* ----- hands-free play-along: one bar at a time, advancing with the metronome ----- */
-const STG={steps:[],i:0,on:false,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
+const STG={steps:[],i:0,on:false,run:0,t0:0,timer:null,raf:0,nextBeat:0,pre:0,stepStart:[],total:0};
 function stgBarsOf(t){ const reps=+((t.match(/x\s*(\d+)/i)||[])[1]||1); const bars=t.split("|").map(x=>x.trim().split(/\s+/).filter(c=>c&&lyIsChord(lyUnparen(c)))).filter(b=>b.length); const out=[]; for(let r=0;r<reps;r++) bars.forEach(b=>out.push(b)); return out; }
 function stgTabBars(lines){
   const rows=lines.map(l=>{ const m=l.match(/^\s*([A-Ga-g][b#]?)\s?[|:](.*)$/); return m?{lab:m[1],segs:m[2].replace(/\s+x\d+\s*$/i,"").split("|").filter((x,i,a)=>!(i===a.length-1&&!x.trim()))}:null; }).filter(Boolean);
@@ -1983,8 +1983,10 @@ async function stgStart(){
   try{ await stgStart2(); } finally { STG.starting=false; if(!STG.on){ stgUI(); try{ lyPaUI(); }catch(e){} } }
 }
 async function stgStart2(){
+  const run=STG.run;
   let c=ac(); let ok=c && await wakeAudio(c);
   if(!ok && c && (c.state==="interrupted"||c.state==="closed"||c.state==="suspended")){ try{ c.close(); }catch(e){} actx=null; c=ac(); audioUnlock(); ok=await wakeAudio(c,700); }
+  if(run!==STG.run) return;   // closed or stopped while the sound was waking up
   STG.silent=!ok; STG.wallOff=null;
   if(STG.silent) toast("No sound from your device yet: playing along silently. Check the volume, then press Stop and Play to try the sound again.");
   STG.on=true; const beatMs=60000/LPA.bpm, pre=LPA.count?LPA.bpb:0; STG.pre=pre; STG.beatMs=beatMs;
@@ -2038,7 +2040,7 @@ function stgBeat(b, inStep){
     const inBeat=[...cells].filter(c=>+c.dataset.b===bi); const pick=inBeat[Math.min(inBeat.length-1,Math.floor(frac*inBeat.length))];
     cells.forEach(c=>c.classList.toggle("on",c===pick)); }
 }
-function stgStop(){ const wasSheet=STG.view==="sheet" && STG.on; STG.on=false; if(wasSheet) setTimeout(lyPaUI,0); clearInterval(STG.timer); cancelAnimationFrame(STG.raf); try{ if(STG.src){ STG.src.stop(); STG.src.disconnect(); } }catch(e){} STG.src=null; stgUI(); document.querySelectorAll("#stgBeats i").forEach(x=>x.classList.remove("on")); }
+function stgStop(){ STG.run++; const wasSheet=STG.view==="sheet" && STG.on; STG.on=false; if(wasSheet) setTimeout(lyPaUI,0); clearInterval(STG.timer); cancelAnimationFrame(STG.raf); try{ if(STG.src){ STG.src.stop(); STG.src.disconnect(); } }catch(e){} STG.src=null; stgUI(); document.querySelectorAll("#stgBeats i").forEach(x=>x.classList.remove("on")); }
 function stgJump(i){ const was=STG.on; if(was) stgStop(); STG.i=Math.max(0,Math.min(STG.steps.length-1,i)); stgRender(); if(was) stgStart(); }
 document.addEventListener("click", ev=>{
   const b=ev.target.closest("[data-stg]"); if(!b) return; const a=b.dataset.stg;
@@ -2975,8 +2977,9 @@ document.addEventListener("change", ev=>{
 const IN_CLAUDE = !!(window.claude && window.claude.use);
 
 /* ---------- microphone ---------- */
-const MIC={stream:null,src:null,an:null,anF:null,buf:null,fbuf:null,on:false,err:""};
-async function micStart(){
+const MIC={starting:null,stream:null,src:null,an:null,anF:null,buf:null,fbuf:null,on:false,err:""};
+function micStart(){ return MIC.starting || (MIC.starting=micOpen().finally(()=>{ MIC.starting=null; })); }
+async function micOpen(){
   if(MIC.on) return true;
   MIC_WANT=true; setAudioMode("play-and-record");
   const ctx=ac(); if(!ctx){ MIC_WANT=false; MIC.err="This browser can't process audio."; return false; }
@@ -3104,7 +3107,9 @@ function mtunLoop(){
 async function mtunToggle(){
   if(mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; if(!PA.running) micStop(); renderTuner(); return; }
   stopLoop&&stopLoop(); stopHold&&stopHold();
-  const ok=await micStart(); if(!ok){ renderTuner(); toast(MIC.err); return; }
+  const ok=await micStart(); if(mtunRaf) return;
+  if(view!=="tuner"){ if(!PA.running) micStop(); return; }   // left the tab while it was starting
+  if(!ok){ renderTuner(); toast(MIC.err); return; }
   mtunRaf=requestAnimationFrame(mtunLoop); renderTuner();
 }
 document.addEventListener("click", ev=>{ if(ev.target.closest("[data-mtun]")) mtunToggle(); });
@@ -3159,7 +3164,7 @@ function paExercise(id){
 }
 
 /* ---------- play-along engine ---------- */
-const PA={ex:null,bpm:60,running:false,t0:0,raf:null,ev:[],lastDet:0,listen:true,last:"",lastCls:"",click:true,startPerf:0};
+const PA={ex:null,bpm:60,running:false,run:0,t0:0,raf:null,ev:[],lastDet:0,listen:true,last:"",lastCls:"",click:true,startPerf:0};
 function paData(){ return docs.pa || {best:{},chords:{},hist:[]}; }
 function starsFor(acc){ return acc>=90?3:acc>=70?2:acc>=45?1:0; }
 function starStr(n){ return "★".repeat(n)+"☆".repeat(3-n); }
@@ -3171,6 +3176,7 @@ async function wakeAudio(ctx,ms){
 async function paStart(id,bpm){
   const ex=paExercise(id); if(!ex){ toast("That exercise isn't available."); return; }
   let ctx=ac(); if(!ctx) return;
+  PA.running=false; cancelAnimationFrame(PA.raf); const run=++PA.run;
   stopLoop&&stopLoop(); stopHold&&stopHold(); if(MT.on) mtStop();
   if(mtunRaf){ cancelAnimationFrame(mtunRaf); mtunRaf=null; }
   PA.ex=ex; PA.bpm=bpm||ex.bpm;
@@ -3181,6 +3187,8 @@ async function paStart(id,bpm){
     if(hadMic) PA.listen=await micStart();
     ok=await wakeAudio(ctx);
   }
+  if(run!==PA.run) return;                              // another exercise was picked while this one was starting
+  if(view!=="play"){ micStop(); return; }               // left the tab while it was starting
   PA.ev=ex.ev.map(e=>({...e,res:null,ok:0,tot:0,hitAt:null}));
   if(!ok){
     $("#paStage").innerHTML=`<div class="sec" style="margin-top:0;text-align:center"><h3 style="justify-content:center">${esc(ex.n)}</h3>
